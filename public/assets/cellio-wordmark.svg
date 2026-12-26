@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 212 60" role="img" aria-label="cellio">
+  <title>cellio</title>
+  <!-- Simplified lowercase cellio wordmark: Royal Blue #1458DD + Golden Amber #FFB800 signature dot -->
+  <text x="2" y="45" fill="#1458DD" font-family="'Plus Jakarta Sans', 'Manrope', 'Inter', system-ui, -apple-system, sans-serif" font-size="48" font-weight="800" letter-spacing="-2.4">cell</text>
+  <!-- Custom dotless i stem matching exact weight -->
+  <rect x="108" y="19" width="10.2" height="26.5" rx="5.1" fill="#1458DD"/>
+  <!-- Signature Golden Amber dot -->
+  <circle cx="113.1" cy="9.5" r="5.6" fill="#FFB800"/>
+  <text x="123" y="45" fill="#1458DD" font-family="'Plus Jakarta Sans', 'Manrope', 'Inter', system-ui, -apple-system, sans-serif" font-size="48" font-weight="800" letter-spacing="-2">o</text>
+</svg>

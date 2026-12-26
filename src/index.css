@@ -1,0 +1,115 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --cellio-blue: #1458DD;
+  --cellio-amber: #FFB800;
+  --cellio-deep: #103FA3;
+  --cellio-navy: #15243B;
+  --cellio-mid: #5487ED;
+  --cellio-soft: #DCE8FF;
+  --cellio-light: #EFF5FF;
+  --cellio-amber-soft: #FFF3D1;
+  --cellio-bg: #F8FAFD;
+  --cellio-surface: #FFFFFF;
+  --cellio-text: #172033;
+  --cellio-muted: #64748B;
+  --cellio-border: #E2E8F0;
+  --cellio-success: #16865B;
+  --cellio-warning: #B7791F;
+  --cellio-error: #C93636;
+}
+
+html, body {
+  background-color: var(--cellio-bg);
+  color: var(--cellio-text);
+  font-family: 'Plus Jakarta Sans', 'Manrope', 'Noto Sans Devanagari', 'Noto Sans Gujarati', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Accessible focus ring */
+:focus-visible {
+  outline: 2px solid #1458DD;
+  outline-offset: 2px;
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* Utility component helpers */
+@layer components {
+  .input-base {
+    @apply w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#172033] placeholder-[#94A3B8] transition focus:border-[#1458DD] focus:outline-none focus:ring-2 focus:ring-[#1458DD]/15 disabled:bg-slate-50 disabled:text-slate-400;
+  }
+  .label-base {
+    @apply mb-1 block text-xs font-semibold text-[#475569];
+  }
+  .card-base {
+    @apply rounded-xl border border-[#E2E8F0] bg-white shadow-card;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Print Styles — Supports A4 and Thermal 80mm Receipts */
+@media print {
+  body {
+    background: #FFFFFF !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-area {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .print-thermal {
+    width: 78mm !important;
+    margin: 0 auto !important;
+    font-size: 11px !important;
+  }
+  @page {
+    margin: 10mm;
+  }
+}
+
+.print-only {
+  display: none;
+}
+
+/* Safe mobile bottom nav padding */
+.safe-pb {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Smooth fade-in without flashy ecommerce bounce */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in {
+  animation: fadeIn 180ms ease-out;
+}

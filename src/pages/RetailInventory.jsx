@@ -1,0 +1,628 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  Plus, Upload, Download, Store, ChevronDown, ChevronRight, ArrowLeftRight,
+  AlertTriangle, History, Barcode, CheckCircle2, ShieldAlert,
+} from 'lucide-react';
+import { useBusiness } from '../context/BusinessContext';
+import {
+  PageHeader, Card, Button, Badge, StatusPill, SearchInput, Tabs, Modal, EmptyState,
+  formatINR, downloadCSV,
+} from '../components/UI';
+import { PRODUCT_CATEGORIES, INVENTORY_STATES } from '../constants/config';
+
+export function RetailInventory() {
+  const {
+    state, addRetailProduct, addUnitToVariant, togglePublishVariant,
+    updateState, can, canViewPurchasePrice, canViewMargins, routeIntent, clearRouteIntent, toast,
+  } = useBusiness();
+
+  const [tab, setTab] = useState('catalog'); // catalog | imei | ageing | movements
+  const [search, setSearch] = useState('');
+  const [catFilter, setCatFilter] = useState('All');
+  const [expanded, setExpanded] = useState({ p1: true, p2: false });
+  const [showAdd, setShowAdd] = useState(false);
+  const [unitModal, setUnitModal] = useState(null); // { product, variant }
+  const [transferModal, setTransferModal] = useState(null); // { productId, variantId, unit }
+  const [csvModal, setCsvModal] = useState(false);
+
+  const [newForm, setNewForm] = useState({
+    brand: '', model: '', category: 'New Phone', serialized: true,
+    variantLabel: '', ram: '8GB', storage: '128GB', color: '', sku: '', barcode: '',
+    mrp: '', purchasePrice: '', sellingPrice: '', imei1: '', imei2: '', serial: '',
+    qty: 5, reorderLevel: 2, taxRate: 18, branchId: 'b1', location: 'Shelf A1', condition: 'Sealed New',
+  });
+  const [unitForm, setUnitForm] = useState({ imei1: '', imei2: '', serial: '', qty: 5, branchId: 'b1', location: 'Shelf A2', condition: 'Sealed New', cost: '' });
+  const [transferBranch, setTransferBranch] = useState('b2');
+  const [csvText, setCsvText] = useState('brand,model,category,variant,imei1,purchasePrice,sellingPrice\nRealme,Realme P3 5G,New Phone,8/128GB Green,865500001122334,14200,16499');
+
+  useEffect(() => {
+    if (routeIntent?.openAdd) {
+      setShowAdd(true);
+      clearRouteIntent();
+    }
+  }, [routeIntent, clearRouteIntent]);
+
+  const branchMatch = (b) => state.activeBranchId === 'all' || !b || b === state.activeBranchId;
+
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return state.products.filter((p) => {
+      if (catFilter !== 'All' && p.category !== catFilter) return false;
+      // Brand promoter scoping: show only assigned brand
+      if (state.activeRole === 'brand_promoter') {
+        const emp = state.employees.find((e) => e.role === 'brand_promoter');
+        if (emp?.assignedBrand && p.brand.toLowerCase() !== emp.assignedBrand.toLowerCase()) return false;
+      }
+      if (!q) return true;
+      return p.variants.some(
+        (v) =>
+          `${p.brand} ${p.model} ${v.label} ${v.sku} ${v.barcode}`.toLowerCase().includes(q) ||
+          (v.units || []).some((u) => `${u.imei1} ${u.imei2} ${u.serial}`.toLowerCase().includes(q))
+      );
+    });
+  }, [state.products, search, catFilter, state.activeRole, state.employees]);
+
+  const allUnits = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = [];
+    state.products.forEach((p) => {
+      if (!p.serialized) return;
+      p.variants.forEach((v) => {
+        (v.units || []).forEach((u) => {
+          if (!branchMatch(u.branchId)) return;
+          const row = { ...u, productId: p.id, variantId: v.id, brand: p.brand, model: p.model, variantLabel: v.label, sellingPrice: v.sellingPrice };
+          if (!q || `${row.brand} ${row.model} ${row.imei1} ${row.imei2} ${row.serial} ${row.status}`.toLowerCase().includes(q)) {
+            list.push(row);
+          }
+        });
+      });
+    });
+    return list;
+  }, [state.products, search, state.activeBranchId]);
+
+  const agedUnits = useMemo(() => {
+    return allUnits
+      .filter((u) => u.status === 'Available')
+      .map((u) => ({
+        ...u,
+        ageDays: Math.max(0, Math.round((Date.now() - new Date(u.purchaseDate).getTime()) / 86400000)),
+      }))
+      .sort((a, b) => b.ageDays - a.ageDays);
+  }, [allUnits]);
+
+  const handleAddProduct = (e) => {
+    e.preventDefault();
+    if (!newForm.brand || !newForm.model || !newForm.sellingPrice) {
+      toast('Brand, model & selling price are required.', 'error');
+      return;
+    }
+    const res = addRetailProduct(newForm);
+    if (res.ok) {
+      setShowAdd(false);
+      setNewForm({ ...newForm, brand: '', model: '', variantLabel: '', imei1: '', imei2: '', serial: '', sku: '', barcode: '', purchasePrice: '', sellingPrice: '', mrp: '' });
+    }
+  };
+
+  const handleAddUnit = (e) => {
+    e.preventDefault();
+    if (!unitModal) return;
+    if (unitModal.product.serialized && !unitForm.imei1.trim()) {
+      toast('IMEI 1 is required for serialized devices.', 'error');
+      return;
+    }
+    const res = addUnitToVariant(unitModal.product.id, unitModal.variant.id, {
+      ...unitForm,
+      label: `${unitModal.product.brand} ${unitModal.product.model} · ${unitModal.variant.label}`,
+      sku: unitModal.variant.sku,
+    });
+    if (res.ok) {
+      setUnitModal(null);
+      setUnitForm({ imei1: '', imei2: '', serial: '', qty: 5, branchId: 'b1', location: 'Shelf A2', condition: 'Sealed New', cost: '' });
+    }
+  };
+
+  const handleUpdateUnitStatus = (productId, variantId, unitId, status) => {
+    updateState((prev) => ({
+      ...prev,
+      products: prev.products.map((p) => {
+        if (p.id !== productId) return p;
+        return {
+          ...p,
+          variants: p.variants.map((v) => {
+            if (v.id !== variantId) return v;
+            const nextUnits = v.units.map((u) => (u.id === unitId ? { ...u, status } : u));
+            const avail = nextUnits.filter((u) => u.status === 'Available').length;
+            return { ...v, units: nextUnits, publicQty: v.published ? avail : v.publicQty };
+          }),
+        };
+      }),
+    }));
+    toast(`Unit status updated to ${status}.`, 'success');
+  };
+
+  const handleTransferUnit = () => {
+    if (!transferModal) return;
+    updateState((prev) => ({
+      ...prev,
+      products: prev.products.map((p) => {
+        if (p.id !== transferModal.productId) return p;
+        return {
+          ...p,
+          variants: p.variants.map((v) => {
+            if (v.id !== transferModal.variantId) return v;
+            return {
+              ...v,
+              units: v.units.map((u) => (u.id === transferModal.unit.id ? { ...u, branchId: transferBranch } : u)),
+            };
+          }),
+        };
+      }),
+      stockMovements: [
+        {
+          id: `SM-${Date.now().toString().slice(-4)}`,
+          date: new Date().toISOString().slice(0, 16).replace('T', ' '),
+          item: `${transferModal.unit.brand} ${transferModal.unit.model} (IMEI ${transferModal.unit.imei1})`,
+          sku: 'TRANSFER',
+          qty: 0,
+          reason: `Transferred to ${prev.branches.find((b) => b.id === transferBranch)?.name || transferBranch}`,
+          branchId: transferBranch,
+        },
+        ...prev.stockMovements,
+      ],
+    }));
+    toast('Stock transferred between branches.', 'success');
+    setTransferModal(null);
+  };
+
+  const handleImportCSV = () => {
+    const lines = csvText.trim().split('\n').filter(Boolean);
+    if (lines.length < 2) return toast('Provide header + at least one row.', 'error');
+    const headers = lines[0].split(',').map((h) => h.trim());
+    let imported = 0;
+    for (let i = 1; i < lines.length; i += 1) {
+      const cols = lines[i].split(',').map((c) => c.trim());
+      const row = {};
+      headers.forEach((h, idx) => { row[h] = cols[idx] || ''; });
+      if (row.brand && row.model && row.sellingPrice) {
+        const res = addRetailProduct({
+          brand: row.brand, model: row.model, category: row.category || 'New Phone',
+          serialized: !!row.imei1, variantLabel: row.variant || 'Standard',
+          imei1: row.imei1 || '', purchasePrice: row.purchasePrice || 0,
+          sellingPrice: row.sellingPrice || 0, qty: Number(row.qty) || 1,
+        });
+        if (res.ok) imported += 1;
+      }
+    }
+    setCsvModal(false);
+    toast(`Imported ${imported} row(s) from CSV.`, 'success');
+  };
+
+  const exportStockCSV = () => {
+    const rows = [];
+    state.products.forEach((p) => {
+      p.variants.forEach((v) => {
+        const qty = p.serialized
+          ? v.units.filter((u) => u.status === 'Available').length
+          : Object.values(v.qtyByBranch || {}).reduce((a, b) => a + Number(b), 0);
+        rows.push({
+          Brand: p.brand, Model: p.model, Category: p.category, Variant: v.label, SKU: v.sku,
+          AvailableQty: qty, SellingPrice: v.sellingPrice,
+          ...(canViewPurchasePrice ? { PurchasePrice: v.purchasePrice } : {}),
+          PublishedOnCellio: v.published ? 'Yes' : 'No',
+        });
+      });
+    });
+    downloadCSV('cellio-retail-stock.csv', rows);
+  };
+
+  const getBranchName = (id) => state.branches.find((b) => b.id === id)?.name || id;
+
+  return (
+    <div>
+      <PageHeader
+        title="Product Inventory & IMEI"
+        subtitle="3-level hierarchy: Product Model → Variant → Individual Serialized Unit (IMEI) or Quantity Stock."
+        actions={
+          <>
+            <Button variant="secondary" size="sm" icon={Upload} onClick={() => setCsvModal(true)} disabled={!can('inventory', 'create')}>
+              Import CSV
+            </Button>
+            <Button variant="secondary" size="sm" icon={Download} onClick={exportStockCSV}>
+              Export CSV
+            </Button>
+            {can('inventory', 'create') && (
+              <Button size="sm" icon={Plus} onClick={() => setShowAdd(true)}>
+                Add Stock
+              </Button>
+            )}
+          </>
+        }
+      />
+
+      <div className="mb-4 flex flex-col sm:flex-row gap-3">
+        <SearchInput value={search} onChange={setSearch} placeholder="Search model, SKU, barcode or IMEI..." className="flex-1" />
+        <select className="input-base sm:w-52" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
+          <option value="All">All Categories</option>
+          {PRODUCT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </div>
+
+      <Tabs
+        className="mb-4"
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'catalog', label: 'Models & Variants', count: filteredProducts.length },
+          { id: 'imei', label: 'IMEI Unit Registry', count: allUnits.length, icon: Barcode },
+          { id: 'ageing', label: 'Stock Ageing & Dead Stock', count: agedUnits.filter((u) => u.ageDays > 60).length, icon: AlertTriangle },
+          { id: 'movements', label: 'Movement History', count: state.stockMovements.length, icon: History },
+        ]}
+      />
+
+      {tab === 'catalog' && (
+        <div className="space-y-3">
+          {filteredProducts.length === 0 ? (
+            <EmptyState title="No products match your filter" description="Try clearing your search or add new stock." />
+          ) : (
+            filteredProducts.map((p) => {
+              const isOpen = !!expanded[p.id];
+              const totalAvail = p.variants.reduce((sum, v) => {
+                if (p.serialized) return sum + v.units.filter((u) => u.status === 'Available' && branchMatch(u.branchId)).length;
+                const qty = state.activeBranchId === 'all'
+                  ? Object.values(v.qtyByBranch || {}).reduce((a, b) => a + Number(b), 0)
+                  : Number(v.qtyByBranch?.[state.activeBranchId] || 0);
+                return sum + qty;
+              }, 0);
+              const isLow = totalAvail <= (p.reorderLevel || 2);
+
+              return (
+                <div key={p.id} className="card-base overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setExpanded((prev) => ({ ...prev, [p.id]: !isOpen }))}
+                    className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-[#EFF5FF]/40 transition"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {isOpen ? <ChevronDown className="h-4 w-4 text-[#64748B]" /> : <ChevronRight className="h-4 w-4 text-[#64748B]" />}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-bold text-[#172033]">{p.brand} {p.model}</span>
+                          <Badge tone="blue">{p.category}</Badge>
+                          <Badge tone="slate">{p.serialized ? 'IMEI Serialized' : 'Quantity Based'}</Badge>
+                          {isLow && <Badge tone="red">Low Stock</Badge>}
+                        </div>
+                        <div className="text-[11px] text-[#64748B] mt-0.5">
+                          {p.variants.length} variant(s) · GST {p.taxRate}% · HSN {p.hsn} · {p.warranty}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-sm font-bold text-[#172033] tabular">{totalAvail} avail.</div>
+                      <div className="text-[11px] text-[#64748B]">Reorder at {p.reorderLevel}</div>
+                    </div>
+                  </button>
+
+                  {isOpen && (
+                    <div className="border-t border-[#E2E8F0] divide-y divide-slate-100 bg-slate-50/40">
+                      {p.variants.map((v) => {
+                        const avail = p.serialized
+                          ? v.units.filter((u) => u.status === 'Available' && branchMatch(u.branchId)).length
+                          : state.activeBranchId === 'all'
+                          ? Object.values(v.qtyByBranch || {}).reduce((a, b) => a + Number(b), 0)
+                          : Number(v.qtyByBranch?.[state.activeBranchId] || 0);
+                        const margin = v.sellingPrice - v.purchasePrice;
+                        return (
+                          <div key={v.id} className="p-4">
+                            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                              <div>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-xs font-bold text-[#172033]">{v.label}</span>
+                                  <span className="text-[11px] font-mono text-[#64748B]">SKU: {v.sku}</span>
+                                  {v.published && (
+                                    <Badge tone="green"><CheckCircle2 className="h-3 w-3" /> Live on Cellio ({v.publicQty})</Badge>
+                                  )}
+                                </div>
+                                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#475569] tabular">
+                                  <span>MRP: <strong>{formatINR(v.mrp)}</strong></span>
+                                  <span>Sell: <strong className="text-[#103FA3]">{formatINR(v.sellingPrice)}</strong></span>
+                                  {canViewPurchasePrice && <span>Cost: <strong>{formatINR(v.purchasePrice)}</strong></span>}
+                                  {canViewMargins && <span className="text-[#16865B]">Margin: <strong>{formatINR(margin)}</strong></span>}
+                                  <span>Stock: <strong>{avail}</strong></span>
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap gap-2 shrink-0">
+                                {can('inventory', 'create') && (
+                                  <Button variant="secondary" size="xs" icon={Plus} onClick={() => setUnitModal({ product: p, variant: v })}>
+                                    {p.serialized ? 'Add IMEI Unit' : 'Add Qty'}
+                                  </Button>
+                                )}
+                                {can('marketplace', 'edit') && (
+                                  <Button
+                                    variant={v.published ? 'ghost' : 'soft'}
+                                    size="xs"
+                                    icon={Store}
+                                    onClick={() => togglePublishVariant(p.id, v.id, !v.published, v.sellingPrice)}
+                                  >
+                                    {v.published ? 'Unpublish' : 'List on Cellio'}
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+
+                            {p.serialized && v.units.length > 0 && (
+                              <div className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0] bg-white">
+                                <table className="w-full text-[11px]">
+                                  <thead className="bg-slate-50 border-b border-[#E2E8F0] text-[#64748B]">
+                                    <tr>
+                                      <th className="px-3 py-2 text-left font-semibold">IMEI 1 / 2</th>
+                                      <th className="px-3 py-2 text-left font-semibold">Branch &amp; Location</th>
+                                      <th className="px-3 py-2 text-left font-semibold">Condition</th>
+                                      <th className="px-3 py-2 text-left font-semibold">Purchased</th>
+                                      <th className="px-3 py-2 text-left font-semibold">Status</th>
+                                      <th className="px-3 py-2 text-right font-semibold">Actions</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100">
+                                    {v.units.filter((u) => branchMatch(u.branchId)).map((u) => (
+                                      <tr key={u.id}>
+                                        <td className="px-3 py-2 font-mono text-[#172033]">
+                                          <div>{u.imei1}</div>
+                                          {u.imei2 && <div className="text-[#94A3B8]">{u.imei2}</div>}
+                                        </td>
+                                        <td className="px-3 py-2 text-[#475569]">
+                                          <div>{getBranchName(u.branchId)}</div>
+                                          <div className="text-[#94A3B8]">{u.location}</div>
+                                        </td>
+                                        <td className="px-3 py-2 text-[#475569]">{u.condition}</td>
+                                        <td className="px-3 py-2 text-[#64748B] tabular">{u.purchaseDate}</td>
+                                        <td className="px-3 py-2">
+                                          {can('inventory', 'edit') ? (
+                                            <select
+                                              className="rounded border border-[#E2E8F0] bg-white px-1.5 py-0.5 text-[11px] font-semibold"
+                                              value={u.status}
+                                              onChange={(e) => handleUpdateUnitStatus(p.id, v.id, u.id, e.target.value)}
+                                            >
+                                              {INVENTORY_STATES.map((st) => <option key={st} value={st}>{st}</option>)}
+                                            </select>
+                                          ) : (
+                                            <StatusPill status={u.status} />
+                                          )}
+                                        </td>
+                                        <td className="px-3 py-2 text-right">
+                                          {can('inventory', 'edit') && state.branches.length > 1 && u.status === 'Available' && (
+                                            <Button variant="ghost" size="xs" icon={ArrowLeftRight} onClick={() => setTransferModal({ productId: p.id, variantId: v.id, unit: { ...u, brand: p.brand, model: p.model } })}>
+                                              Transfer
+                                            </Button>
+                                          )}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {tab === 'imei' && (
+        <Card bodyClass="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-50 border-b border-[#E2E8F0] text-[#64748B]">
+                <tr>
+                  <th className="px-4 py-2.5 text-left font-semibold">IMEI 1</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">Device</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">Branch</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">Purchase Date</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {allUnits.map((u) => (
+                  <tr key={u.id} className="hover:bg-[#EFF5FF]/40">
+                    <td className="px-4 py-2.5 font-mono font-semibold text-[#103FA3]">{u.imei1}</td>
+                    <td className="px-4 py-2.5">
+                      <div className="font-semibold text-[#172033]">{u.brand} {u.model}</div>
+                      <div className="text-[11px] text-[#64748B]">{u.variantLabel}</div>
+                    </td>
+                    <td className="px-4 py-2.5 text-[#475569]">{getBranchName(u.branchId)}</td>
+                    <td className="px-4 py-2.5 text-[#64748B] tabular">{u.purchaseDate}</td>
+                    <td className="px-4 py-2.5"><StatusPill status={u.status} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {tab === 'ageing' && (
+        <Card title="Inventory Ageing (Available Serialized Units)" subtitle="Devices held over 60 days are flagged as dead stock risk." bodyClass="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-50 border-b border-[#E2E8F0] text-[#64748B]">
+                <tr>
+                  <th className="px-4 py-2.5 text-left font-semibold">Device &amp; IMEI</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">Purchased</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">Age</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">Bucket</th>
+                  {canViewPurchasePrice && <th className="px-4 py-2.5 text-right font-semibold">Locked Capital</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {agedUnits.map((u) => (
+                  <tr key={u.id}>
+                    <td className="px-4 py-2.5">
+                      <div className="font-semibold text-[#172033]">{u.brand} {u.model} · {u.variantLabel}</div>
+                      <div className="font-mono text-[11px] text-[#64748B]">{u.imei1}</div>
+                    </td>
+                    <td className="px-4 py-2.5 tabular text-[#475569]">{u.purchaseDate}</td>
+                    <td className="px-4 py-2.5 font-bold tabular">{u.ageDays} days</td>
+                    <td className="px-4 py-2.5">
+                      <Badge tone={u.ageDays > 60 ? 'red' : u.ageDays > 30 ? 'amber' : 'green'}>
+                        {u.ageDays > 60 ? 'Dead Stock (60d+)' : u.ageDays > 30 ? 'Mid (31–60d)' : 'Fresh (0–30d)'}
+                      </Badge>
+                    </td>
+                    {canViewPurchasePrice && <td className="px-4 py-2.5 text-right font-semibold tabular">{formatINR(u.cost)}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {tab === 'movements' && (
+        <Card title="Stock Movement & Audit History" bodyClass="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-50 border-b border-[#E2E8F0] text-[#64748B]">
+                <tr>
+                  <th className="px-4 py-2.5 text-left font-semibold">Date / Time</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">Item</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">Qty Delta</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">Reason</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {state.stockMovements.map((m) => (
+                  <tr key={m.id}>
+                    <td className="px-4 py-2.5 tabular text-[#64748B]">{m.date}</td>
+                    <td className="px-4 py-2.5 font-semibold text-[#172033]">{m.item} <span className="font-mono text-[10px] text-[#94A3B8]">({m.sku})</span></td>
+                    <td className={`px-4 py-2.5 font-bold tabular ${m.qty < 0 ? 'text-[#C93636]' : m.qty > 0 ? 'text-[#16865B]' : 'text-[#64748B]'}`}>{m.qty > 0 ? `+${m.qty}` : m.qty}</td>
+                    <td className="px-4 py-2.5 text-[#475569]">{m.reason}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {/* Privacy reminder */}
+      {!canViewPurchasePrice && (
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#DCE8FF] bg-[#EFF5FF] px-4 py-2.5 text-xs text-[#103FA3]">
+          <ShieldAlert className="h-4 w-4 shrink-0" />
+          <span>Purchase prices &amp; profit margins are hidden for your current role (<strong>{state.activeRole.replace(/_/g, ' ')}</strong>).</span>
+        </div>
+      )}
+
+      {/* Add Stock Modal */}
+      <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add New Product / Stock" size="lg">
+        <form onSubmit={handleAddProduct} className="space-y-4">
+          <div className="grid sm:grid-cols-3 gap-3">
+            <div><label className="label-base">Brand *</label><input className="input-base" required value={newForm.brand} onChange={(e) => setNewForm({ ...newForm, brand: e.target.value })} placeholder="e.g. Samsung" /></div>
+            <div><label className="label-base">Model *</label><input className="input-base" required value={newForm.model} onChange={(e) => setNewForm({ ...newForm, model: e.target.value })} placeholder="e.g. Galaxy A36 5G" /></div>
+            <div>
+              <label className="label-base">Category</label>
+              <select className="input-base" value={newForm.category} onChange={(e) => {
+                const c = e.target.value;
+                const ser = ['New Phone', 'RePick Phone', 'Feature Phone', 'Laptop', 'Tablet'].includes(c);
+                setNewForm({ ...newForm, category: c, serialized: ser });
+              }}>
+                {PRODUCT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+            <div><label className="label-base">Variant Label</label><input className="input-base" value={newForm.variantLabel} onChange={(e) => setNewForm({ ...newForm, variantLabel: e.target.value })} placeholder="e.g. 8/128GB · Awesome Lime" /></div>
+            <div><label className="label-base">SKU</label><input className="input-base" value={newForm.sku} onChange={(e) => setNewForm({ ...newForm, sku: e.target.value })} placeholder="Auto-generated if blank" /></div>
+            <div><label className="label-base">Barcode</label><input className="input-base" value={newForm.barcode} onChange={(e) => setNewForm({ ...newForm, barcode: e.target.value })} placeholder="Scan or enter barcode" /></div>
+            <div><label className="label-base">MRP (₹)</label><input className="input-base" type="number" value={newForm.mrp} onChange={(e) => setNewForm({ ...newForm, mrp: e.target.value })} /></div>
+            <div><label className="label-base">Purchase Price (₹)</label><input className="input-base" type="number" value={newForm.purchasePrice} onChange={(e) => setNewForm({ ...newForm, purchasePrice: e.target.value })} /></div>
+            <div><label className="label-base">Selling Price (₹) *</label><input className="input-base" type="number" required value={newForm.sellingPrice} onChange={(e) => setNewForm({ ...newForm, sellingPrice: e.target.value })} /></div>
+          </div>
+
+          <label className="flex items-center gap-2 text-xs font-semibold text-[#172033]">
+            <input type="checkbox" checked={newForm.serialized} onChange={(e) => setNewForm({ ...newForm, serialized: e.target.checked })} />
+            Serialized IMEI tracking (disable for chargers, tempered glass, cases, etc.)
+          </label>
+
+          {newForm.serialized ? (
+            <div className="grid sm:grid-cols-3 gap-3 rounded-xl bg-slate-50 p-3 border border-[#E2E8F0]">
+              <div><label className="label-base">IMEI 1</label><input className="input-base font-mono" value={newForm.imei1} onChange={(e) => setNewForm({ ...newForm, imei1: e.target.value })} placeholder="15-digit IMEI" /></div>
+              <div><label className="label-base">IMEI 2 (optional)</label><input className="input-base font-mono" value={newForm.imei2} onChange={(e) => setNewForm({ ...newForm, imei2: e.target.value })} /></div>
+              <div><label className="label-base">Serial No.</label><input className="input-base font-mono" value={newForm.serial} onChange={(e) => setNewForm({ ...newForm, serial: e.target.value })} /></div>
+            </div>
+          ) : (
+            <div className="grid sm:grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 border border-[#E2E8F0]">
+              <div><label className="label-base">Opening Quantity</label><input className="input-base" type="number" min="1" value={newForm.qty} onChange={(e) => setNewForm({ ...newForm, qty: e.target.value })} /></div>
+              <div><label className="label-base">Reorder Level</label><input className="input-base" type="number" min="0" value={newForm.reorderLevel} onChange={(e) => setNewForm({ ...newForm, reorderLevel: e.target.value })} /></div>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" type="button" onClick={() => setShowAdd(false)}>Cancel</Button>
+            <Button type="submit">Save Product to Stock</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Add Unit / Restock Modal */}
+      <Modal open={!!unitModal} onClose={() => setUnitModal(null)} title={unitModal ? `Restock: ${unitModal.product.brand} ${unitModal.product.model}` : ''} size="sm">
+        {unitModal && (
+          <form onSubmit={handleAddUnit} className="space-y-3">
+            <p className="text-xs text-[#64748B]">{unitModal.variant.label}</p>
+            {unitModal.product.serialized ? (
+              <>
+                <div><label className="label-base">IMEI 1 *</label><input className="input-base font-mono" required value={unitForm.imei1} onChange={(e) => setUnitForm({ ...unitForm, imei1: e.target.value })} /></div>
+                <div><label className="label-base">IMEI 2 (optional)</label><input className="input-base font-mono" value={unitForm.imei2} onChange={(e) => setUnitForm({ ...unitForm, imei2: e.target.value })} /></div>
+                <div><label className="label-base">Storage Location</label><input className="input-base" value={unitForm.location} onChange={(e) => setUnitForm({ ...unitForm, location: e.target.value })} /></div>
+              </>
+            ) : (
+              <div><label className="label-base">Quantity to Add *</label><input className="input-base" type="number" min="1" required value={unitForm.qty} onChange={(e) => setUnitForm({ ...unitForm, qty: e.target.value })} /></div>
+            )}
+            <div>
+              <label className="label-base">Branch</label>
+              <select className="input-base" value={unitForm.branchId} onChange={(e) => setUnitForm({ ...unitForm, branchId: e.target.value })}>
+                {state.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="secondary" type="button" onClick={() => setUnitModal(null)}>Cancel</Button>
+              <Button type="submit">Add to Inventory</Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Transfer Modal */}
+      <Modal open={!!transferModal} onClose={() => setTransferModal(null)} title="Transfer Stock Unit" size="sm">
+        {transferModal && (
+          <div className="space-y-3 text-xs">
+            <p>Moving <strong>{transferModal.unit.brand} {transferModal.unit.model}</strong> (<span className="font-mono">{transferModal.unit.imei1}</span>)</p>
+            <div>
+              <label className="label-base">Destination Branch</label>
+              <select className="input-base" value={transferBranch} onChange={(e) => setTransferBranch(e.target.value)}>
+                {state.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="secondary" onClick={() => setTransferModal(null)}>Cancel</Button>
+              <Button onClick={handleTransferUnit}>Confirm Transfer</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* CSV Import Modal */}
+      <Modal open={csvModal} onClose={() => setCsvModal(false)} title="Bulk CSV Stock Import" size="md">
+        <div className="space-y-3 text-xs">
+          <p className="text-[#64748B]">Paste CSV rows below (columns: <code>brand,model,category,variant,imei1,purchasePrice,sellingPrice</code>). Duplicate IMEIs are automatically blocked.</p>
+          <textarea className="input-base font-mono h-36" value={csvText} onChange={(e) => setCsvText(e.target.value)} />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setCsvModal(false)}>Cancel</Button>
+            <Button onClick={handleImportCSV}>Import Rows</Button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}
