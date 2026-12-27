@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, Megaphone, Eye, Pause, Play, Monitor, Smartphone, MousePointerClick } from 'lucide-react';
+import { Plus, Megaphone, Eye, Pause, Play, Monitor, Smartphone, MousePointerClick, Upload, Trash2, History } from 'lucide-react';
 import { useBusiness } from '../context/BusinessContext';
 import { PageHeader, Card, Button, Badge, StatusPill, Modal, formatINR } from '../components/UI';
 import { AD_PLACEMENTS, CELLIO_AREAS, CELLIO_AD_CATEGORIES, CATEGORY_PLACEMENT_IDS } from '../constants/config';
@@ -20,6 +20,8 @@ export function CellioAds() {
   const [showWizard, setShowWizard] = useState(false);
   const [previewMode, setPreviewMode] = useState('desktop');
   const [wizardStep, setWizardStep] = useState(1);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [expandedHistory, setExpandedHistory] = useState({});
 
   const defaultAudience = state.businessProfile.mode === 'repair' ? 'repair' : 'retail';
   const [form, setForm] = useState({
@@ -32,10 +34,24 @@ export function CellioAds() {
     area: 'gunjan',
     category: defaultAudience === 'repair' ? 'repair' : 'new',
     theme: 'royal',
+    img: '',
+    mobileImg: '',
     startDate: nowDate(),
     endDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     budget: 2500,
   });
+
+  const handleImageUpload = (field) => (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > 450 * 1024) {
+      toast('Keep demo artwork under 450 KB so local storage stays fast.', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => setForm((prev) => ({ ...prev, [field]: String(ev.target?.result || '') }));
+    reader.readAsDataURL(file);
+  };
 
   const submitCampaign = (asStatus) => {
     if (!form.title.trim()) {
@@ -49,7 +65,7 @@ export function CellioAds() {
       placementId: resolvedPlacementId,
       shop: state.businessProfile.name,
       ...form,
-      img: '', img2: '', mobileImg: '', freqCap: 3,
+      img: form.img || '', img2: '', mobileImg: form.mobileImg || '', freqCap: 3,
       budget: Number(form.budget) || 0,
       spend: null, // commercial rate TBD in pilot
       impressions: 0,
@@ -61,7 +77,16 @@ export function CellioAds() {
     updateState((prev) => ({ ...prev, adsCampaigns: [camp, ...prev.adsCampaigns] }));
     setShowWizard(false);
     setWizardStep(1);
+    setForm((prev) => ({ ...prev, title: '', sub: '', img: '', mobileImg: '' }));
     toast(`Campaign ${asStatus === 'draft' ? 'saved as Draft' : 'submitted for admin review'} (lowercase contract).`, 'success');
+  };
+
+  const deleteDraftCampaign = (id) => {
+    updateState((prev) => ({
+      ...prev,
+      adsCampaigns: prev.adsCampaigns.filter((c) => c.id !== id),
+    }));
+    toast('Draft campaign removed.', 'info');
   };
 
   const setStatus = (id, status) => {
@@ -97,14 +122,37 @@ export function CellioAds() {
         <div className="card-base p-4"><div className="text-xs text-[#64748B]">Clicks / CTR</div><div className="text-xl font-bold tabular text-[#16865B] mt-1 inline-flex items-center gap-1.5"><MousePointerClick className="h-4 w-4" />{totalClicks} ({ctr}%)</div></div>
       </div>
 
+      <div className="flex flex-wrap gap-1.5 mb-4">
+        {['all', 'active', 'pending', 'draft', 'paused', 'rejected', 'expired'].map((st) => {
+          const cnt = st === 'all' ? state.adsCampaigns.length : state.adsCampaigns.filter((c) => c.status === st).length;
+          return (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setStatusFilter(st)}
+              className={`min-h-[32px] px-3 rounded-full border text-xs font-bold capitalize transition-colors ${statusFilter === st ? 'bg-[#1458DD] text-white border-[#1458DD]' : 'bg-white text-[#475569] border-[#E2E8F0] hover:border-[#1458DD]'}`}
+            >
+              {st} ({cnt})
+            </button>
+          );
+        })}
+      </div>
+
       <div className="space-y-3">
-        {state.adsCampaigns.map((c) => (
+        {(statusFilter === 'all' ? state.adsCampaigns : state.adsCampaigns.filter((c) => c.status === statusFilter)).map((c) => (
           <Card key={c.id}>
             <div className="flex flex-col lg:flex-row lg:items-center gap-4">
-              <div className={`rounded-xl p-4 lg:w-72 shrink-0 ${THEME_CLASSES[c.theme] || THEME_CLASSES.royal}`}>
-                <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">{c.placementId} · Sponsored</div>
-                <div className="text-sm font-extrabold mt-1">{c.title}</div>
-                <div className="text-[11px] opacity-85 mt-1 line-clamp-2">{c.sub}</div>
+              <div className={`rounded-xl p-4 lg:w-72 shrink-0 flex items-center justify-between gap-2 ${THEME_CLASSES[c.theme] || THEME_CLASSES.royal}`}>
+                <div className="min-w-0">
+                  <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">{c.placementId} · Sponsored</div>
+                  <div className="text-sm font-extrabold mt-1 truncate">{c.title}</div>
+                  <div className="text-[11px] opacity-85 mt-1 line-clamp-2">{c.sub}</div>
+                </div>
+                {c.img && (
+                  <div className="w-14 h-14 rounded-lg bg-white p-1 shrink-0 flex items-center justify-center">
+                    <img src={c.img} alt="" className="max-h-full max-w-full object-contain" />
+                  </div>
+                )}
               </div>
               <div className="flex-1 min-w-0 space-y-1.5">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -116,12 +164,36 @@ export function CellioAds() {
                 <div className="text-xs text-[#64748B] tabular">
                   Dates: {c.startDate} → {c.endDate} · Budget: <strong>{formatINR(c.budget)}</strong> · Spend: <strong>{c.spend == null ? 'Rate TBD' : formatINR(c.spend)}</strong>
                 </div>
-                <div className="text-xs text-[#475569] tabular">
-                  {c.impressions.toLocaleString('en-IN')} impressions · {c.clicks} clicks
+                <div className="flex flex-wrap items-center gap-3 text-xs text-[#475569] tabular">
+                  <span>{c.impressions.toLocaleString('en-IN')} impressions · {c.clicks} clicks</span>
+                  {Array.isArray(c.history) && c.history.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setExpandedHistory((prev) => ({ ...prev, [c.id]: !prev[c.id] }))}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1458DD] hover:underline"
+                    >
+                      <History className="h-3 w-3" /> {expandedHistory[c.id] ? 'Hide history' : `History (${c.history.length})`}
+                    </button>
+                  )}
                 </div>
+                {expandedHistory[c.id] && (
+                  <div className="mt-2 rounded-lg bg-[#F8FAFD] border border-[#E2E8F0] p-2.5 space-y-1 text-[11px] text-[#475569]">
+                    {c.history.map((h, idx) => (
+                      <div key={idx} className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#172033] capitalize">{h.status} — {h.note}</span>
+                        <span className="tabular text-[#64748B]">{h.at}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="flex flex-wrap gap-2 shrink-0">
-                {c.status === 'draft' && <Button size="xs" onClick={() => setStatus(c.id, 'pending')}>Submit for Review</Button>}
+                {c.status === 'draft' && (
+                  <>
+                    <Button size="xs" onClick={() => setStatus(c.id, 'pending')}>Submit for Review</Button>
+                    <Button size="xs" variant="danger" icon={Trash2} onClick={() => deleteDraftCampaign(c.id)}>Delete</Button>
+                  </>
+                )}
                 {c.status === 'pending' && state.adminSimMode && (
                   <>
                     <Button size="xs" variant="success" onClick={() => setStatus(c.id, 'active')}>Admin: Approve</Button>
@@ -129,12 +201,22 @@ export function CellioAds() {
                   </>
                 )}
                 {c.status === 'pending' && !state.adminSimMode && <Badge tone="amber">Awaiting Cellio Admin Review</Badge>}
-                {c.status === 'active' && <Button size="xs" variant="secondary" icon={Pause} onClick={() => setStatus(c.id, 'paused')}>Pause</Button>}
+                {c.status === 'active' && (
+                  <>
+                    <Button size="xs" variant="secondary" icon={Pause} onClick={() => setStatus(c.id, 'paused')}>Pause</Button>
+                    {state.adminSimMode && <Button size="xs" variant="secondary" onClick={() => setStatus(c.id, 'expired')}>Admin: Expire</Button>}
+                  </>
+                )}
                 {c.status === 'paused' && <Button size="xs" variant="soft" icon={Play} onClick={() => setStatus(c.id, 'active')}>Resume</Button>}
               </div>
             </div>
           </Card>
         ))}
+        {(statusFilter === 'all' ? state.adsCampaigns : state.adsCampaigns.filter((c) => c.status === statusFilter)).length === 0 && (
+          <Card>
+            <div className="text-center py-6 text-xs text-[#64748B]">No campaigns with status <strong className="capitalize">{statusFilter}</strong>.</div>
+          </Card>
+        )}
       </div>
 
       {/* Campaign Creation Wizard */}
@@ -196,6 +278,18 @@ export function CellioAds() {
                   </select>
                 </div>
               </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFD] p-3 space-y-1.5">
+                  <div className="font-bold text-[#172033] inline-flex items-center gap-1.5"><Upload className="h-3.5 w-3.5 text-[#1458DD]" /> Desktop Artwork (2:1)</div>
+                  <input type="file" accept="image/*" onChange={handleImageUpload('img')} className="block w-full text-[11px]" />
+                  {form.img && <button type="button" onClick={() => setForm((p) => ({ ...p, img: '' }))} className="text-[11px] font-semibold text-[#C93636] hover:underline">Remove image</button>}
+                </div>
+                <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFD] p-3 space-y-1.5">
+                  <div className="font-bold text-[#172033] inline-flex items-center gap-1.5"><Upload className="h-3.5 w-3.5 text-[#1458DD]" /> Mobile Artwork (Optional, 16:9)</div>
+                  <input type="file" accept="image/*" onChange={handleImageUpload('mobileImg')} className="block w-full text-[11px]" />
+                  {form.mobileImg && <button type="button" onClick={() => setForm((p) => ({ ...p, mobileImg: '' }))} className="text-[11px] font-semibold text-[#C93636] hover:underline">Remove image</button>}
+                </div>
+              </div>
               <div className="flex items-center justify-between pt-2">
                 <span className="font-bold text-[#172033] inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5" /> Live Creative Preview</span>
                 <div className="inline-flex rounded-lg border border-[#E2E8F0] p-0.5">
@@ -203,11 +297,18 @@ export function CellioAds() {
                   <button type="button" onClick={() => setPreviewMode('mobile')} className={`px-2 py-1 rounded text-[11px] font-semibold inline-flex items-center gap-1 ${previewMode === 'mobile' ? 'bg-[#1458DD] text-white' : ''}`}><Smartphone className="h-3 w-3" /> Mobile</button>
                 </div>
               </div>
-              <div className={`mx-auto rounded-2xl p-5 transition-all ${previewMode === 'mobile' ? 'max-w-[300px]' : 'w-full'} ${THEME_CLASSES[form.theme]}`}>
-                <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">Sponsored · {state.businessProfile.name}</div>
-                <div className="text-lg font-extrabold mt-1">{form.title || 'Your headline appears here'}</div>
-                <div className="text-xs opacity-90 mt-1">{form.sub || 'Short honest description of your offer or service.'}</div>
-                <span className="inline-block mt-3 rounded-lg bg-[#FFB800] px-3 py-1.5 text-xs font-bold text-[#172033]">{form.cta || 'Explore'}</span>
+              <div className={`mx-auto rounded-2xl p-5 transition-all flex items-center justify-between gap-4 ${previewMode === 'mobile' ? 'max-w-[300px]' : 'w-full'} ${THEME_CLASSES[form.theme]}`}>
+                <div className="min-w-0">
+                  <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">Sponsored · {state.businessProfile.name}</div>
+                  <div className="text-lg font-extrabold mt-1">{form.title || 'Your headline appears here'}</div>
+                  <div className="text-xs opacity-90 mt-1">{form.sub || 'Short honest description of your offer or service.'}</div>
+                  <span className="inline-block mt-3 rounded-lg bg-[#FFB800] px-3 py-1.5 text-xs font-bold text-[#172033]">{form.cta || 'Explore'}</span>
+                </div>
+                {(previewMode === 'mobile' ? (form.mobileImg || form.img) : form.img) && (
+                  <div className={`${previewMode === 'mobile' ? 'w-16 h-16' : 'w-28 h-28'} rounded-xl bg-white p-1.5 shrink-0 flex items-center justify-center shadow`}>
+                    <img src={previewMode === 'mobile' ? (form.mobileImg || form.img) : form.img} alt="Creative preview" className="max-h-full max-w-full object-contain" />
+                  </div>
+                )}
               </div>
             </div>
           )}
