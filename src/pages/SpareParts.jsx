@@ -7,7 +7,7 @@ import {
 import { SPARE_PART_CATEGORIES, PART_QUALITY_CATEGORIES } from '../constants/config';
 
 export function SpareParts() {
-  const { state, updateState, can, canViewPurchasePrice, toast, genId } = useBusiness();
+  const { state, updateState, can, canViewPurchasePrice, toast, genId, navigate } = useBusiness();
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('All');
   const [showAdd, setShowAdd] = useState(false);
@@ -81,7 +81,12 @@ export function SpareParts() {
       <PageHeader
         title="Spare Parts Inventory"
         subtitle="Dedicated repair components with compatibility search, quality honesty labels, reservations & batch tracking."
-        actions={can('spare_parts', 'create') && <Button size="sm" icon={Plus} onClick={() => setShowAdd(true)}>Add Spare Part</Button>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="soft" onClick={() => navigate('master_catalog', { tab: 'spare_parts' })}>Browse Master Catalogue</Button>
+            {can('spare_parts', 'create') && <Button size="sm" icon={Plus} onClick={() => setShowAdd(true)}>Add Spare Part</Button>}
+          </div>
+        }
       />
 
       <div className="mb-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -136,7 +141,10 @@ export function SpareParts() {
                   return (
                     <tr key={sp.id} className="hover:bg-[#EFF5FF]/40">
                       <td className="px-4 py-3">
-                        <div className="font-bold text-[#172033]">{sp.name}</div>
+                        <div className="font-bold text-[#172033] flex flex-wrap items-center gap-1.5">
+                          <span>{sp.name}</span>
+                          {sp.masterPartId && <Badge tone="blue">{sp.masterPartId} · Shared Pool</Badge>}
+                        </div>
                         <div className="text-[11px] text-[#64748B] font-mono">{sp.sku} · {sp.location} · {sp.batch}</div>
                       </td>
                       <td className="px-4 py-3 text-[#475569]">{sp.compatible.join(', ') || 'Universal'}</td>

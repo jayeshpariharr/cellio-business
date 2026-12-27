@@ -11,6 +11,7 @@ import { AcquireDevices } from './pages/AcquireDevices';
 import { CustomerInquiries } from './pages/CustomerInquiries';
 import { WholesaleMarketplace } from './pages/WholesaleMarketplace';
 import { WholesaleSellerStudio } from './pages/WholesaleSellerStudio';
+import { MasterCatalogue } from './pages/MasterCatalogue';
 import { OrdersHub } from './pages/OrdersHub';
 import { SpareParts } from './pages/SpareParts';
 import { RepairJobs } from './pages/RepairJobs';
@@ -38,6 +39,7 @@ const ROUTE_MAP = {
   inquiries: CustomerInquiries,
   wholesale: WholesaleMarketplace,
   wholesale_sell: WholesaleSellerStudio,
+  master_catalog: MasterCatalogue,
   orders: OrdersHub,
   spare_parts: SpareParts,
   repair_jobs: RepairJobs,
@@ -63,7 +65,7 @@ export default function App() {
   }
 
   const Page = ROUTE_MAP[activeRoute] || Dashboard;
-  const alwaysOpen = activeRoute === 'dashboard' || activeRoute === 'settings' || activeRoute === 'orders' || activeRoute === 'wholesale_sell';
+  const alwaysOpen = activeRoute === 'dashboard' || activeRoute === 'settings' || activeRoute === 'orders' || activeRoute === 'wholesale_sell' || activeRoute === 'master_catalog';
   const moduleDisabled = !alwaysOpen && !isModuleEnabled(activeRoute);
   const restricted = !alwaysOpen && !can(activeRoute === 'wholesale_sell' ? 'wholesale' : activeRoute, 'view');
 

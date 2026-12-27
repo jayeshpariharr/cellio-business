@@ -1,0 +1,2899 @@
+{
+  "brands": [
+    {
+      "name": "Samsung",
+      "deviceCount": 39
+    },
+    {
+      "name": "Apple",
+      "deviceCount": 36
+    },
+    {
+      "name": "OnePlus",
+      "deviceCount": 24
+    },
+    {
+      "name": "OPPO",
+      "deviceCount": 20
+    },
+    {
+      "name": "Xiaomi",
+      "deviceCount": 19
+    },
+    {
+      "name": "realme",
+      "deviceCount": 18
+    },
+    {
+      "name": "vivo",
+      "deviceCount": 18
+    },
+    {
+      "name": "Google",
+      "deviceCount": 15
+    },
+    {
+      "name": "Infinix",
+      "deviceCount": 11
+    },
+    {
+      "name": "Motorola",
+      "deviceCount": 11
+    },
+    {
+      "name": "iQOO",
+      "deviceCount": 9
+    },
+    {
+      "name": "POCO",
+      "deviceCount": 9
+    },
+    {
+      "name": "TECNO",
+      "deviceCount": 9
+    },
+    {
+      "name": "Lava",
+      "deviceCount": 6
+    },
+    {
+      "name": "HMD/Nokia",
+      "deviceCount": 5
+    },
+    {
+      "name": "itel",
+      "deviceCount": 5
+    },
+    {
+      "name": "ASUS",
+      "deviceCount": 4
+    },
+    {
+      "name": "Honor",
+      "deviceCount": 4
+    },
+    {
+      "name": "Nothing",
+      "deviceCount": 4
+    },
+    {
+      "name": "Huawei",
+      "deviceCount": 3
+    },
+    {
+      "name": "CMF",
+      "deviceCount": 2
+    },
+    {
+      "name": "LG",
+      "deviceCount": 2
+    },
+    {
+      "name": "Sony",
+      "deviceCount": 2
+    }
+  ],
+  "devices": [
+    {
+      "id": "DEV-0001",
+      "brand": "Apple",
+      "model": "iPhone 11",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0002",
+      "brand": "Apple",
+      "model": "iPhone 11 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0003",
+      "brand": "Apple",
+      "model": "iPhone 11 Pro Max",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=4",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0004",
+      "brand": "Apple",
+      "model": "iPhone 12",
+      "knownCodesRaw": "A2172; A2402; A2403; A2404",
+      "knownCodes": [
+        "A2172",
+        "A2402",
+        "A2403",
+        "A2404"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/products/iphone-12-12-pro-replacement-battery?variant=39372045549671",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0005",
+      "brand": "Apple",
+      "model": "iPhone 12 mini",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0006",
+      "brand": "Apple",
+      "model": "iPhone 12 Pro",
+      "knownCodesRaw": "A2341; A2406; A2407; A2408",
+      "knownCodes": [
+        "A2341",
+        "A2406",
+        "A2407",
+        "A2408"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/products/iphone-12-12-pro-replacement-battery?variant=39372045549671",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0007",
+      "brand": "Apple",
+      "model": "iPhone 12 Pro Max",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=2",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0008",
+      "brand": "Apple",
+      "model": "iPhone 13",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.maxbhi.com/apple-iphone-13-spare-parts-and-accessories.html",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0009",
+      "brand": "Apple",
+      "model": "iPhone 13 mini",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0010",
+      "brand": "Apple",
+      "model": "iPhone 13 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0011",
+      "brand": "Apple",
+      "model": "iPhone 13 Pro Max",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0012",
+      "brand": "Apple",
+      "model": "iPhone 14",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=2",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0013",
+      "brand": "Apple",
+      "model": "iPhone 14 Plus",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0014",
+      "brand": "Apple",
+      "model": "iPhone 14 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0015",
+      "brand": "Apple",
+      "model": "iPhone 14 Pro Max",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0016",
+      "brand": "Apple",
+      "model": "iPhone 15",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=2",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0017",
+      "brand": "Apple",
+      "model": "iPhone 15 Plus",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0018",
+      "brand": "Apple",
+      "model": "iPhone 15 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0019",
+      "brand": "Apple",
+      "model": "iPhone 15 Pro Max",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=2",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0020",
+      "brand": "Apple",
+      "model": "iPhone 16",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=4",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0021",
+      "brand": "Apple",
+      "model": "iPhone 16 Plus",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0022",
+      "brand": "Apple",
+      "model": "iPhone 16 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=4",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0023",
+      "brand": "Apple",
+      "model": "iPhone 16 Pro Max",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0024",
+      "brand": "Apple",
+      "model": "iPhone 16e",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0025",
+      "brand": "Apple",
+      "model": "iPhone 4",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=2",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0026",
+      "brand": "Apple",
+      "model": "iPhone 6",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=4",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0027",
+      "brand": "Apple",
+      "model": "iPhone 6s",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0028",
+      "brand": "Apple",
+      "model": "iPhone 7",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0029",
+      "brand": "Apple",
+      "model": "iPhone 8",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0030",
+      "brand": "Apple",
+      "model": "iPhone SE (1st Gen)",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=2",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0031",
+      "brand": "Apple",
+      "model": "iPhone SE 2020",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0032",
+      "brand": "Apple",
+      "model": "iPhone SE 2022",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=2",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0033",
+      "brand": "Apple",
+      "model": "iPhone X",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0034",
+      "brand": "Apple",
+      "model": "iPhone XR",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=4",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0035",
+      "brand": "Apple",
+      "model": "iPhone XS",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0036",
+      "brand": "Apple",
+      "model": "iPhone XS Max",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0037",
+      "brand": "ASUS",
+      "model": "ROG Phone 5",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0038",
+      "brand": "ASUS",
+      "model": "ROG Phone 6",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0039",
+      "brand": "ASUS",
+      "model": "ROG Phone 7",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0040",
+      "brand": "ASUS",
+      "model": "Zenfone 8",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0041",
+      "brand": "CMF",
+      "model": "Phone 1",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0042",
+      "brand": "CMF",
+      "model": "Phone 2 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0043",
+      "brand": "Google",
+      "model": "Pixel 10a",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=4",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0044",
+      "brand": "Google",
+      "model": "Pixel 4a",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=4",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0045",
+      "brand": "Google",
+      "model": "Pixel 6",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0046",
+      "brand": "Google",
+      "model": "Pixel 6 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0047",
+      "brand": "Google",
+      "model": "Pixel 6a",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0048",
+      "brand": "Google",
+      "model": "Pixel 7",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0049",
+      "brand": "Google",
+      "model": "Pixel 7 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0050",
+      "brand": "Google",
+      "model": "Pixel 7a",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0051",
+      "brand": "Google",
+      "model": "Pixel 8",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=2",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0052",
+      "brand": "Google",
+      "model": "Pixel 8 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0053",
+      "brand": "Google",
+      "model": "Pixel 8a",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0054",
+      "brand": "Google",
+      "model": "Pixel 9",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=2",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0055",
+      "brand": "Google",
+      "model": "Pixel 9 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=2",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0056",
+      "brand": "Google",
+      "model": "Pixel 9 Pro XL",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=2",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0057",
+      "brand": "Google",
+      "model": "Pixel 9a",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0058",
+      "brand": "HMD/Nokia",
+      "model": "HMD Crest",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0059",
+      "brand": "HMD/Nokia",
+      "model": "Nokia C21 Plus",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0060",
+      "brand": "HMD/Nokia",
+      "model": "Nokia C32",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0061",
+      "brand": "HMD/Nokia",
+      "model": "Nokia G42 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0062",
+      "brand": "HMD/Nokia",
+      "model": "Nokia G60 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0063",
+      "brand": "Honor",
+      "model": "200",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0064",
+      "brand": "Honor",
+      "model": "200 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0065",
+      "brand": "Honor",
+      "model": "90",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0066",
+      "brand": "Honor",
+      "model": "X9b",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0067",
+      "brand": "Huawei",
+      "model": "P30",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0068",
+      "brand": "Huawei",
+      "model": "P30 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0069",
+      "brand": "Huawei",
+      "model": "P40 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0070",
+      "brand": "Infinix",
+      "model": "GT 10 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0071",
+      "brand": "Infinix",
+      "model": "GT 20 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0072",
+      "brand": "Infinix",
+      "model": "Hot 12",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0073",
+      "brand": "Infinix",
+      "model": "Hot 20 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0074",
+      "brand": "Infinix",
+      "model": "Hot 30 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0075",
+      "brand": "Infinix",
+      "model": "Hot 40",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.maxbhi.com/infinix-hot-40-spare-parts-and-accessories.html",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0076",
+      "brand": "Infinix",
+      "model": "Hot 40 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0077",
+      "brand": "Infinix",
+      "model": "Note 12",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0078",
+      "brand": "Infinix",
+      "model": "Note 30 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0079",
+      "brand": "Infinix",
+      "model": "Note 40 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0080",
+      "brand": "Infinix",
+      "model": "Zero 5G 2023",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0081",
+      "brand": "iQOO",
+      "model": "11",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0082",
+      "brand": "iQOO",
+      "model": "12",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0083",
+      "brand": "iQOO",
+      "model": "13",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0084",
+      "brand": "iQOO",
+      "model": "Neo 7",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0085",
+      "brand": "iQOO",
+      "model": "Neo 9 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0086",
+      "brand": "iQOO",
+      "model": "Z6 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0087",
+      "brand": "iQOO",
+      "model": "Z7 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0088",
+      "brand": "iQOO",
+      "model": "Z9 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0089",
+      "brand": "iQOO",
+      "model": "Z9x 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0090",
+      "brand": "itel",
+      "model": "A60",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0091",
+      "brand": "itel",
+      "model": "A70",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0092",
+      "brand": "itel",
+      "model": "P55 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0093",
+      "brand": "itel",
+      "model": "S23",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0094",
+      "brand": "itel",
+      "model": "S24",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0095",
+      "brand": "Lava",
+      "model": "Agni 2 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0096",
+      "brand": "Lava",
+      "model": "Agni 3",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0097",
+      "brand": "Lava",
+      "model": "Blaze 2 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0098",
+      "brand": "Lava",
+      "model": "Blaze 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0099",
+      "brand": "Lava",
+      "model": "Blaze Pro 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0100",
+      "brand": "Lava",
+      "model": "Blaze X",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0101",
+      "brand": "LG",
+      "model": "G8 ThinQ",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0102",
+      "brand": "LG",
+      "model": "V60 ThinQ",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0103",
+      "brand": "Motorola",
+      "model": "Edge 30",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0104",
+      "brand": "Motorola",
+      "model": "Edge 40",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0105",
+      "brand": "Motorola",
+      "model": "Edge 50 Fusion",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0106",
+      "brand": "Motorola",
+      "model": "Edge 50 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0107",
+      "brand": "Motorola",
+      "model": "Moto G32",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0108",
+      "brand": "Motorola",
+      "model": "Moto G34 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0109",
+      "brand": "Motorola",
+      "model": "Moto G52",
+      "knownCodesRaw": "XT2221",
+      "knownCodes": [
+        "XT2221"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://cellphoneaz.com/parts/back-camera-module/",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0110",
+      "brand": "Motorola",
+      "model": "Moto G54 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.maxbhi.com/motorola-moto-g54-5g-spare-parts-and-accessories.html",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0111",
+      "brand": "Motorola",
+      "model": "Moto G64 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0112",
+      "brand": "Motorola",
+      "model": "Moto G73 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0113",
+      "brand": "Motorola",
+      "model": "Moto G82",
+      "knownCodesRaw": "XT2225",
+      "knownCodes": [
+        "XT2225"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://cellphoneaz.com/parts/back-camera-module/",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0114",
+      "brand": "Nothing",
+      "model": "Phone (1)",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0115",
+      "brand": "Nothing",
+      "model": "Phone (2)",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0116",
+      "brand": "Nothing",
+      "model": "Phone (2a)",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0117",
+      "brand": "Nothing",
+      "model": "Phone (2a) Plus",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0118",
+      "brand": "OnePlus",
+      "model": "10 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0119",
+      "brand": "OnePlus",
+      "model": "10R",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0120",
+      "brand": "OnePlus",
+      "model": "11",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0121",
+      "brand": "OnePlus",
+      "model": "11R",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0122",
+      "brand": "OnePlus",
+      "model": "12",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0123",
+      "brand": "OnePlus",
+      "model": "12R",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0124",
+      "brand": "OnePlus",
+      "model": "13",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0125",
+      "brand": "OnePlus",
+      "model": "15",
+      "knownCodesRaw": "CPH2747; CPH2745; PLK110",
+      "knownCodes": [
+        "CPH2747",
+        "CPH2745",
+        "PLK110"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://cellphoneaz.com/parts/back-camera-module/",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0126",
+      "brand": "OnePlus",
+      "model": "6",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0127",
+      "brand": "OnePlus",
+      "model": "6T",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0128",
+      "brand": "OnePlus",
+      "model": "7",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0129",
+      "brand": "OnePlus",
+      "model": "7T",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0130",
+      "brand": "OnePlus",
+      "model": "8",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0131",
+      "brand": "OnePlus",
+      "model": "8T",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0132",
+      "brand": "OnePlus",
+      "model": "9",
+      "knownCodesRaw": "LE2113",
+      "knownCodes": [
+        "LE2113"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://cellphoneaz.com/product/back-camera-module-50mp-ultrawide-for-oneplus-9-oem/",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0133",
+      "brand": "OnePlus",
+      "model": "9 Pro",
+      "knownCodesRaw": "LE2123",
+      "knownCodes": [
+        "LE2123"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://cellphoneaz.com/product/back-camera-module-50mp-ultrawide-for-oneplus-9-oem/",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0134",
+      "brand": "OnePlus",
+      "model": "Nord",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0135",
+      "brand": "OnePlus",
+      "model": "Nord 2",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0136",
+      "brand": "OnePlus",
+      "model": "Nord 3",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0137",
+      "brand": "OnePlus",
+      "model": "Nord 4",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0138",
+      "brand": "OnePlus",
+      "model": "Nord CE 2 Lite 5G",
+      "knownCodesRaw": "CPH2381; CPH2409",
+      "knownCodes": [
+        "CPH2381",
+        "CPH2409"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://fixpart.co.uk/product/oneplus-4170151-camera",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0139",
+      "brand": "OnePlus",
+      "model": "Nord CE 3 Lite 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.maxbhi.com/oneplus-nord-ce-3-lite-5g-spare-parts-and-accessories.html",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0140",
+      "brand": "OnePlus",
+      "model": "Nord CE 4",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0141",
+      "brand": "OnePlus",
+      "model": "Nord CE 5G",
+      "knownCodesRaw": "EB2101",
+      "knownCodes": [
+        "EB2101"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://cellphoneaz.com/product/back-camera-module-64mp-wide-for-oppo-find-x3-lite-oem/",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0142",
+      "brand": "OPPO",
+      "model": "A16",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0143",
+      "brand": "OPPO",
+      "model": "A17",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0144",
+      "brand": "OPPO",
+      "model": "A18",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0145",
+      "brand": "OPPO",
+      "model": "A38",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0146",
+      "brand": "OPPO",
+      "model": "A57",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0147",
+      "brand": "OPPO",
+      "model": "A58",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0148",
+      "brand": "OPPO",
+      "model": "A59 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0149",
+      "brand": "OPPO",
+      "model": "A78 4G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0150",
+      "brand": "OPPO",
+      "model": "A78 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.maxbhi.com/oppo-a78-spare-parts-and-accessories.html",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0151",
+      "brand": "OPPO",
+      "model": "A79 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0152",
+      "brand": "OPPO",
+      "model": "F21 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0153",
+      "brand": "OPPO",
+      "model": "F23 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0154",
+      "brand": "OPPO",
+      "model": "F25 Pro 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0155",
+      "brand": "OPPO",
+      "model": "Find X3 Lite",
+      "knownCodesRaw": "CPH2145",
+      "knownCodes": [
+        "CPH2145"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://cellphoneaz.com/product/back-camera-module-64mp-wide-for-oppo-find-x3-lite-oem/",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0156",
+      "brand": "OPPO",
+      "model": "K10x 5G",
+      "knownCodesRaw": "PGGM10",
+      "knownCodes": [
+        "PGGM10"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://fixpart.co.uk/product/oneplus-4170151-camera",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0157",
+      "brand": "OPPO",
+      "model": "Reno10 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0158",
+      "brand": "OPPO",
+      "model": "Reno11 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0159",
+      "brand": "OPPO",
+      "model": "Reno12 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0160",
+      "brand": "OPPO",
+      "model": "Reno13",
+      "knownCodesRaw": "CPH2689; PKM110",
+      "knownCodes": [
+        "CPH2689",
+        "PKM110"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://cellphoneaz.com/parts/back-camera-module/",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0161",
+      "brand": "OPPO",
+      "model": "Reno8 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0162",
+      "brand": "POCO",
+      "model": "C55",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0163",
+      "brand": "POCO",
+      "model": "C65",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0164",
+      "brand": "POCO",
+      "model": "F5",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0165",
+      "brand": "POCO",
+      "model": "F6",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0166",
+      "brand": "POCO",
+      "model": "M6 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0167",
+      "brand": "POCO",
+      "model": "M6 Pro 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0168",
+      "brand": "POCO",
+      "model": "X5 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0169",
+      "brand": "POCO",
+      "model": "X6 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0170",
+      "brand": "POCO",
+      "model": "X6 Pro 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0171",
+      "brand": "realme",
+      "model": "10 Pro 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0172",
+      "brand": "realme",
+      "model": "11 Pro 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0173",
+      "brand": "realme",
+      "model": "12 Pro 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0174",
+      "brand": "realme",
+      "model": "13 Pro 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0175",
+      "brand": "realme",
+      "model": "14 5G",
+      "knownCodesRaw": "RMX5070",
+      "knownCodes": [
+        "RMX5070"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://cellphoneaz.com/parts/back-camera-module/",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0176",
+      "brand": "realme",
+      "model": "14 Pro 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0177",
+      "brand": "realme",
+      "model": "C11",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0178",
+      "brand": "realme",
+      "model": "C21Y",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0179",
+      "brand": "realme",
+      "model": "C33",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0180",
+      "brand": "realme",
+      "model": "C35",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0181",
+      "brand": "realme",
+      "model": "C53",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0182",
+      "brand": "realme",
+      "model": "C55",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.maxbhi.com/realme-c55-spare-parts-and-accessories.html",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0183",
+      "brand": "realme",
+      "model": "C67 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0184",
+      "brand": "realme",
+      "model": "GT 2 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0185",
+      "brand": "realme",
+      "model": "GT Neo 3T",
+      "knownCodesRaw": "RMX3372",
+      "knownCodes": [
+        "RMX3372"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://cellphoneaz.com/product/back-camera-module-64mp-wide-for-oppo-find-x3-lite-oem/",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0186",
+      "brand": "realme",
+      "model": "Narzo 50",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0187",
+      "brand": "realme",
+      "model": "Narzo 60 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0188",
+      "brand": "realme",
+      "model": "Narzo 70 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0189",
+      "brand": "Samsung",
+      "model": "Galaxy A05",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0190",
+      "brand": "Samsung",
+      "model": "Galaxy A06",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0191",
+      "brand": "Samsung",
+      "model": "Galaxy A12",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0192",
+      "brand": "Samsung",
+      "model": "Galaxy A13",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0193",
+      "brand": "Samsung",
+      "model": "Galaxy A14 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0194",
+      "brand": "Samsung",
+      "model": "Galaxy A15 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.maxbhi.com/samsung-galaxy-a15-5g-spare-parts-and-accessories.html",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0195",
+      "brand": "Samsung",
+      "model": "Galaxy A16 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0196",
+      "brand": "Samsung",
+      "model": "Galaxy A23",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0197",
+      "brand": "Samsung",
+      "model": "Galaxy A25 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0198",
+      "brand": "Samsung",
+      "model": "Galaxy A34 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0199",
+      "brand": "Samsung",
+      "model": "Galaxy A35 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0200",
+      "brand": "Samsung",
+      "model": "Galaxy A36 5G",
+      "knownCodesRaw": "SM-A366B",
+      "knownCodes": [
+        "SM-A366B"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://cellphoneaz.com/parts/back-camera-module/",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0201",
+      "brand": "Samsung",
+      "model": "Galaxy A37 5G",
+      "knownCodesRaw": "SM-A376B",
+      "knownCodes": [
+        "SM-A376B"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://cellphoneaz.com/parts/back-camera-module/",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0202",
+      "brand": "Samsung",
+      "model": "Galaxy A54 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0203",
+      "brand": "Samsung",
+      "model": "Galaxy A55 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0204",
+      "brand": "Samsung",
+      "model": "Galaxy A56 5G",
+      "knownCodesRaw": "SM-A566B",
+      "knownCodes": [
+        "SM-A566B"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://cellphoneaz.com/parts/back-camera-module/",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0205",
+      "brand": "Samsung",
+      "model": "Galaxy A57 5G",
+      "knownCodesRaw": "SM-A576B",
+      "knownCodes": [
+        "SM-A576B"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://cellphoneaz.com/parts/back-camera-module/",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0206",
+      "brand": "Samsung",
+      "model": "Galaxy F15 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0207",
+      "brand": "Samsung",
+      "model": "Galaxy M14 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0208",
+      "brand": "Samsung",
+      "model": "Galaxy M15 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0209",
+      "brand": "Samsung",
+      "model": "Galaxy M34 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0210",
+      "brand": "Samsung",
+      "model": "Galaxy M35 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0211",
+      "brand": "Samsung",
+      "model": "Galaxy Note20",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=4",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0212",
+      "brand": "Samsung",
+      "model": "Galaxy Note20 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=4",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0213",
+      "brand": "Samsung",
+      "model": "Galaxy S10e",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=2",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0214",
+      "brand": "Samsung",
+      "model": "Galaxy S20 FE",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=4",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0215",
+      "brand": "Samsung",
+      "model": "Galaxy S21",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=2",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0216",
+      "brand": "Samsung",
+      "model": "Galaxy S21 FE",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0217",
+      "brand": "Samsung",
+      "model": "Galaxy S21+",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=4",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0218",
+      "brand": "Samsung",
+      "model": "Galaxy S22",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0219",
+      "brand": "Samsung",
+      "model": "Galaxy S22 Ultra",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0220",
+      "brand": "Samsung",
+      "model": "Galaxy S23",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0221",
+      "brand": "Samsung",
+      "model": "Galaxy S23 Ultra",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0222",
+      "brand": "Samsung",
+      "model": "Galaxy S24",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=4",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0223",
+      "brand": "Samsung",
+      "model": "Galaxy S24 Ultra",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.ifixit.com/Parts/Phone?p=4",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0224",
+      "brand": "Samsung",
+      "model": "Galaxy S25",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0225",
+      "brand": "Samsung",
+      "model": "Galaxy S25 Ultra",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0226",
+      "brand": "Samsung",
+      "model": "Galaxy Z Flip5",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0227",
+      "brand": "Samsung",
+      "model": "Galaxy Z Fold5",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0228",
+      "brand": "Sony",
+      "model": "Xperia 1 IV",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0229",
+      "brand": "Sony",
+      "model": "Xperia 5 IV",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0230",
+      "brand": "TECNO",
+      "model": "Camon 20",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0231",
+      "brand": "TECNO",
+      "model": "Camon 30",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0232",
+      "brand": "TECNO",
+      "model": "Pova 5 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0233",
+      "brand": "TECNO",
+      "model": "Pova 6 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0234",
+      "brand": "TECNO",
+      "model": "Spark 10",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0235",
+      "brand": "TECNO",
+      "model": "Spark 10 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0236",
+      "brand": "TECNO",
+      "model": "Spark 20",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.maxbhi.com/tecno-spark-20-spare-parts-and-accessories.html",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0237",
+      "brand": "TECNO",
+      "model": "Spark 20 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0238",
+      "brand": "TECNO",
+      "model": "Spark 8",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0239",
+      "brand": "vivo",
+      "model": "T1 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0240",
+      "brand": "vivo",
+      "model": "T2 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0241",
+      "brand": "vivo",
+      "model": "T3 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0242",
+      "brand": "vivo",
+      "model": "V25",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0243",
+      "brand": "vivo",
+      "model": "V27",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0244",
+      "brand": "vivo",
+      "model": "V29",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0245",
+      "brand": "vivo",
+      "model": "V30",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0246",
+      "brand": "vivo",
+      "model": "V40",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0247",
+      "brand": "vivo",
+      "model": "X100",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0248",
+      "brand": "vivo",
+      "model": "X90",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0249",
+      "brand": "vivo",
+      "model": "Y16",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0250",
+      "brand": "vivo",
+      "model": "Y17s",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0251",
+      "brand": "vivo",
+      "model": "Y21",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0252",
+      "brand": "vivo",
+      "model": "Y22",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0253",
+      "brand": "vivo",
+      "model": "Y27",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0254",
+      "brand": "vivo",
+      "model": "Y28 4G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0255",
+      "brand": "vivo",
+      "model": "Y28 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.maxbhi.com/vivo-y28-5g-spare-parts-and-accessories.html",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0256",
+      "brand": "vivo",
+      "model": "Y36",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0257",
+      "brand": "Xiaomi",
+      "model": "Redmi 10",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0258",
+      "brand": "Xiaomi",
+      "model": "Redmi 12",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0259",
+      "brand": "Xiaomi",
+      "model": "Redmi 12 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0260",
+      "brand": "Xiaomi",
+      "model": "Redmi 13 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0261",
+      "brand": "Xiaomi",
+      "model": "Redmi 13C",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0262",
+      "brand": "Xiaomi",
+      "model": "Redmi 13C 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0263",
+      "brand": "Xiaomi",
+      "model": "Redmi 9A",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0264",
+      "brand": "Xiaomi",
+      "model": "Redmi Note 10",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0265",
+      "brand": "Xiaomi",
+      "model": "Redmi Note 11",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0266",
+      "brand": "Xiaomi",
+      "model": "Redmi Note 12 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0267",
+      "brand": "Xiaomi",
+      "model": "Redmi Note 13 5G",
+      "knownCodesRaw": "2312DRAABG; 2312DRAABI",
+      "knownCodes": [
+        "2312DRAABG",
+        "2312DRAABI"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://www.maxbhi.com/xiaomi-redmi-note-13-5g-spare-parts-and-accessories.html",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0268",
+      "brand": "Xiaomi",
+      "model": "Redmi Note 13 Pro 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0269",
+      "brand": "Xiaomi",
+      "model": "Redmi Note 14 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0270",
+      "brand": "Xiaomi",
+      "model": "Redmi Note 14 Pro 5G",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0271",
+      "brand": "Xiaomi",
+      "model": "Redmi Note 15 Pro 4G",
+      "knownCodesRaw": "25100RA69G",
+      "knownCodes": [
+        "25100RA69G"
+      ],
+      "evidence": "Supplier evidence present",
+      "sourceUrl": "https://cellphoneaz.com/parts/back-camera-module/",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0272",
+      "brand": "Xiaomi",
+      "model": "Xiaomi 11i",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0273",
+      "brand": "Xiaomi",
+      "model": "Xiaomi 12 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0274",
+      "brand": "Xiaomi",
+      "model": "Xiaomi 13 Pro",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    },
+    {
+      "id": "DEV-0275",
+      "brand": "Xiaomi",
+      "model": "Xiaomi 14",
+      "knownCodesRaw": "",
+      "knownCodes": [],
+      "evidence": "Research target only",
+      "sourceUrl": "",
+      "notes": "Confirm variant and region before use"
+    }
+  ]
+}

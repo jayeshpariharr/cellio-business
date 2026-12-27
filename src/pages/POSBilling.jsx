@@ -8,6 +8,7 @@ import {
   formatINR, EmptyState,
 } from '../components/UI';
 import { PAYMENT_MODES } from '../constants/config';
+import { BrandLogo } from '../components/BrandLogo';
 
 export function POSBilling() {
   const { state, completeSale, reverseInvoice, can, toast } = useBusiness();
@@ -322,6 +323,7 @@ export function POSBilling() {
           <div className="space-y-4 text-[#172033]">
             <div className="flex items-start justify-between border-b border-[#E2E8F0] pb-3">
               <div>
+                <BrandLogo size="sm" className="mb-1.5" />
                 <div className="text-lg font-extrabold text-[#1458DD]">{state.businessProfile.name}</div>
                 <div className="text-xs text-[#64748B]">{state.businessProfile.address}</div>
                 <div className="text-xs text-[#64748B]">{state.businessProfile.phone} · {state.businessProfile.gstStatus}</div>

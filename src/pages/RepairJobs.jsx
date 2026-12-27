@@ -480,6 +480,11 @@ export function RepairJobs() {
                   </select>
                   <Button variant="secondary" size="sm" onClick={() => reservePartOnJob(selectedJob.id, selectedPartId, 1)}>Reserve Only</Button>
                   <Button size="sm" onClick={() => consumePartOnJob(selectedJob.id, selectedPartId, 1)}>Consume &amp; Deduct Stock</Button>
+                  <Button variant="soft" size="sm" onClick={() => navigate('master_catalog', {
+                    deviceQuery: `${selectedJob.brand} ${selectedJob.model}`,
+                  })}>
+                    Master Catalogue
+                  </Button>
                   <Button variant="soft" size="sm" onClick={() => navigate('wholesale', {
                     variantId: selectedJob.variantId || '',
                     compat: `${selectedJob.brand} ${selectedJob.model}`,

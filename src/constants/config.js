@@ -27,7 +27,7 @@ export const BUSINESS_MODES = {
     shortLabel: 'Retail Shop',
     description: 'Sell new & used electronics, accessories, accept exchanges, handle holds & quotes.',
     defaultCapabilities: ['sell_new', 'sell_used', 'sell_accessories', 'buy_used_c2b', 'accept_exchanges', 'buy_wholesale', 'multi_branch'],
-    defaultModules: ['inventory', 'pos', 'purchases', 'repick', 'acquire', 'inquiries', 'wholesale', 'customers', 'staff', 'finance', 'schemes', 'marketplace', 'ads', 'entitlements', 'reports'],
+    defaultModules: ['master_catalog', 'inventory', 'pos', 'purchases', 'repick', 'acquire', 'inquiries', 'wholesale', 'customers', 'staff', 'finance', 'schemes', 'marketplace', 'ads', 'entitlements', 'reports'],
   },
   repair: {
     id: 'repair',
@@ -35,7 +35,7 @@ export const BUSINESS_MODES = {
     shortLabel: 'Repair Workshop',
     description: 'Diagnose, estimate, repair devices, manage spare parts, warranties & repair leads.',
     defaultCapabilities: ['repair_services', 'device_inspections', 'source_spare_parts', 'buy_wholesale'],
-    defaultModules: ['repair_jobs', 'spare_parts', 'tools', 'services', 'leads', 'purchases', 'wholesale', 'customers', 'staff', 'finance', 'ads', 'entitlements', 'reports'],
+    defaultModules: ['master_catalog', 'repair_jobs', 'spare_parts', 'tools', 'services', 'leads', 'purchases', 'wholesale', 'customers', 'staff', 'finance', 'ads', 'entitlements', 'reports'],
   },
   both: {
     id: 'both',
@@ -43,7 +43,7 @@ export const BUSINESS_MODES = {
     shortLabel: 'Combined Business',
     description: 'Unified retail, C2B recommerce, B2B procurement & repair workshop sharing one data core.',
     defaultCapabilities: ['sell_new', 'sell_used', 'sell_accessories', 'buy_used_c2b', 'accept_exchanges', 'repair_services', 'device_inspections', 'source_spare_parts', 'buy_wholesale', 'sell_wholesale', 'build_custom_pcs', 'multi_branch'],
-    defaultModules: ['inventory', 'pos', 'purchases', 'repick', 'acquire', 'inquiries', 'wholesale', 'repair_jobs', 'spare_parts', 'tools', 'services', 'leads', 'customers', 'staff', 'finance', 'schemes', 'marketplace', 'ads', 'entitlements', 'reports'],
+    defaultModules: ['master_catalog', 'inventory', 'pos', 'purchases', 'repick', 'acquire', 'inquiries', 'wholesale', 'repair_jobs', 'spare_parts', 'tools', 'services', 'leads', 'customers', 'staff', 'finance', 'schemes', 'marketplace', 'ads', 'entitlements', 'reports'],
   },
 };
 
@@ -56,6 +56,7 @@ export const BUSINESS_SIZES = [
 ];
 
 export const ALL_MODULES = [
+  { id: 'master_catalog', label: 'Master Catalogue (Spare Parts & Accessories)', group: 'buy' },
   { id: 'inventory', label: 'Product Catalogue & Inventory', group: 'sell' },
   { id: 'marketplace', label: 'Marketplace Listings & Reservations', group: 'sell' },
   { id: 'inquiries', label: 'Customer Inquiries & Quotes (REQ)', group: 'sell' },

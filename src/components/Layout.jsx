@@ -16,6 +16,7 @@ import { Badge, Button } from './UI';
 const UNIFIED_NAV = [
   { id: 'home', label: 'Home', icon: LayoutDashboard, defaultRoute: 'dashboard', routes: [{ id: 'dashboard', label: 'Today & Alerts', always: true }] },
   { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag, defaultRoute: 'wholesale', routes: [{ id: 'wholesale', label: 'Wholesale Shopping', module: 'wholesale' }] },
+  { id: 'catalogue', label: 'Master Catalogue', icon: BookOpen, defaultRoute: 'master_catalog', routes: [{ id: 'master_catalog', label: 'Parts & Accessories Master', always: true }] },
   {
     id: 'sell', label: 'Sell', icon: Store, defaultRoute: 'marketplace',
     routes: [
@@ -645,7 +646,7 @@ export function Layout({ children }) {
           )}
           {children}
           <footer className="mt-8 pt-4 border-t border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-[#64748B] no-print">
-            <span>Cellio Business · Independent Prototype · {t('offline_sync_notice')}</span>
+            <span className="inline-flex items-center gap-2"><BrandLogo size="sm" /><span>· Independent Prototype · {t('offline_sync_notice')}</span></span>
             <span>Last local save: {state.lastSyncedAt} · Mode: <strong>{modeBadge}</strong></span>
           </footer>
         </main>

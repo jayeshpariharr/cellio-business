@@ -1,0 +1,326 @@
+{
+  "importedAt": "2026-12-27T13:18:09.636836+00:00",
+  "sources": [
+    {
+      "file": "Cellio_Mobile_Spare_Parts_Master.xlsx",
+      "sheets": [
+        "START HERE",
+        "Exact Parts",
+        "Compatibility",
+        "Supplier Listings",
+        "Device Master",
+        "Research Queue",
+        "Part Type Dictionary"
+      ],
+      "startHereSummary": [
+        [
+          "CELLIO | Mobile Spare Parts Master",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Starter research catalog • 27 Dec 2026 • Not an exhaustive or certified fitment database",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Coverage",
+          "Count"
+        ],
+        [
+          "Device models in research scope",
+          "275"
+        ],
+        [
+          "Brand labels in research scope",
+          "23"
+        ],
+        [
+          "Supplier catalog model/part entries",
+          "316"
+        ],
+        [
+          "Identified / shared-part records",
+          "19"
+        ],
+        [
+          "Supplier fitment mappings",
+          "46"
+        ],
+        [
+          "Unverified sourcing checklist rows",
+          "4756"
+        ],
+        [
+          "How to use / limitations",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Read first",
+          "Supplier catalog entries confirm that a part category was listed for a model, not the exact SKU, connector, stock or physical fit. Exact Parts includes a subset with product-level evidence plus explicitly identified catalog-level records.",
+          "",
+          ""
+        ],
+        [
+          "Cross-device compatibility",
+          "Use Compatibility to find each part ID and compatible model codes. Supplier statements are not independent tests. Do not infer compatibility from equal MP, mAh, brand or appearance.",
+          "",
+          ""
+        ],
+        [
+          "Images",
+          "One direct supplier image URL is included; other sourced records link to pages with product photos or catalog references. Images are not embedded or independently licensed. No image is invented.",
+          "",
+          ""
+        ],
+        [
+          "Import safety",
+          "All rows require technician or supplier verification before a public listing or ordering rule. Research Queue is a sourcing checklist only; some components may be absent or inseparable.",
+          "",
+          ""
+        ],
+        [
+          "Missing specs",
+          "Blank MPN, image or model code means not retrieved. Specification fields on Supplier Listings and Research Queue describe what to collect, not measured values.",
+          "",
+          ""
+        ],
+        [
+          "Completeness",
+          "No claim of every global brand/model, revision, spare or accessory. Use supplier feeds, OEM service catalogs and local distributor records to extend coverage.",
+          "",
+          ""
+        ],
+        [
+          "Data model",
+          "Internal Cellio IDs are invented database keys, not manufacturer SKUs. Keep OEM/MPN, supplier SKU, revision, source and photo permissions separately.",
+          "",
+          ""
+        ],
+        [
+          "Source use",
+          "URLs are source references. Supplier claims and products may change; obtain permission before republishing images or catalog data.",
+          "",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": "Cellio_Mobile_Accessories_Master.xlsx",
+      "sheets": [
+        "START HERE",
+        "Named Products",
+        "Accessory Types",
+        "Model Fitment Queue",
+        "Device Master"
+      ],
+      "startHereSummary": [
+        [
+          "CELLIO | Mobile Accessories Master",
+          "",
+          "",
+          ""
+        ],
+        [
+          "India-oriented reference catalog • 27 Dec 2026 • SKU verification required",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Coverage",
+          "Count"
+        ],
+        [
+          "Named products from brand catalogs",
+          "52"
+        ],
+        [
+          "Generic accessory types",
+          "244"
+        ],
+        [
+          "Device-specific sourcing requests",
+          "825"
+        ],
+        [
+          "Device research scope",
+          "275"
+        ],
+        [
+          "How to use / limitations",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Named products",
+          "These are examples found in manufacturer or retailer catalogs. Specs are transcribed at the level shown by the source. They are not a complete accessory market list.",
+          "",
+          ""
+        ],
+        [
+          "Accessory types",
+          "Generic taxonomy covers charging, audio, protection, content creation, connectivity, wearables and repair tools. These are types, not physical supplier SKUs.",
+          "",
+          ""
+        ],
+        [
+          "Device matching",
+          "Model-specific case/protector requests are not confirmed compatibility. Check exact dimensions, camera cutouts, port shape, OS, charging protocol and actual supplier SKU.",
+          "",
+          ""
+        ],
+        [
+          "Images",
+          "Named product rows include manufacturer product/catalog links where photos can be viewed. Direct image URLs and embedded images are not populated for this workbook. Do not republish without rights.",
+          "",
+          ""
+        ],
+        [
+          "Import rules",
+          "Only import validated actual SKUs as sellable inventory. Do not publish generic types or research requests as products. Internal IDs are not manufacturer model numbers.",
+          "",
+          ""
+        ],
+        [
+          "Scope",
+          "Prices, stock, certifications, full model compatibility and every global accessory SKU were not verified. Obtain distributor catalogs and brand-authorized media before production.",
+          "",
+          ""
+        ]
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "metric": "Brand labels (Device Master)",
+      "expected": 23,
+      "actual": 23,
+      "match": true
+    },
+    {
+      "metric": "Mobile models (Device Master)",
+      "expected": 275,
+      "actual": 275,
+      "match": true
+    },
+    {
+      "metric": "Exact spare part records (SP-)",
+      "expected": 19,
+      "actual": 19,
+      "match": true
+    },
+    {
+      "metric": "Supplier-stated compatibility mappings",
+      "expected": 46,
+      "actual": 46,
+      "match": true
+    },
+    {
+      "metric": "Supplier model/part listings (LP-)",
+      "expected": 316,
+      "actual": 316,
+      "match": true
+    },
+    {
+      "metric": "Research queue checklist rows (RQ-)",
+      "expected": 4756,
+      "actual": 4756,
+      "match": true
+    },
+    {
+      "metric": "Part type dictionary entries",
+      "expected": 64,
+      "actual": 64,
+      "match": true
+    },
+    {
+      "metric": "Named branded accessories (AC-)",
+      "expected": 52,
+      "actual": 52,
+      "match": true
+    },
+    {
+      "metric": "Generic accessory types (AT-)",
+      "expected": 244,
+      "actual": 244,
+      "match": true
+    },
+    {
+      "metric": "Model fitment research queue (AR-)",
+      "expected": 825,
+      "actual": 825,
+      "match": true
+    },
+    {
+      "metric": "Accessory categories (Accessory Types sheet)",
+      "expected": 18,
+      "actual": 18,
+      "match": true
+    },
+    {
+      "metric": "Total unique accessory categories (incl. Named Products)",
+      "expected": null,
+      "actual": 23,
+      "match": true
+    }
+  ],
+  "dataQuality": {
+    "exactPartsWithDirectImage": 1,
+    "exactPartsMissingDirectImage": 18,
+    "exactPartsMissingMpnMarkings": 17,
+    "exactPartsMissingSupplierSku": 4,
+    "exactPartsCrossBrand": 2,
+    "exactPartsMultiModel": 8,
+    "namedAccessoriesWithDirectImage": 0,
+    "namedAccessoriesMissingDirectImage": 52,
+    "namedAccessoriesMissingMfgSku": 50,
+    "devicesWithKnownCodes": 20,
+    "devicesMissingKnownCodes": 255,
+    "devicesWithSupplierEvidence": 69,
+    "devicesResearchTargetOnly": 206,
+    "supplierListingsMissingDirectImage": 316,
+    "deviceMasterMismatchAcrossWorkbooks": []
+  },
+  "duplicates": {
+    "devices": [],
+    "exactParts": [],
+    "compatibilities": [],
+    "supplierListings": [],
+    "researchQueue": [],
+    "namedAccessories": [],
+    "accessoryTypes": [],
+    "fitmentQueue": []
+  },
+  "invalidRows": {
+    "exactParts": [],
+    "compatibilities": [],
+    "supplierListings": [],
+    "deviceMasterSpare": [],
+    "deviceMasterAcc": [],
+    "researchQueue": [],
+    "partTypes": [],
+    "namedAccessories": [],
+    "accessoryTypes": [],
+    "fitmentQueue": []
+  },
+  "unresolvedRelationships": {
+    "compatMissingPartId": [],
+    "compatMissingDeviceId": [],
+    "supplierListingsUnmatchedDevice": [],
+    "researchQueueUnmatchedDeviceCount": 0,
+    "fitmentQueueUnmatchedDeviceCount": 0
+  },
+  "outputFilesBytes": {
+    "master_devices.json": 77690,
+    "master_spare_parts.json": 295900,
+    "master_research_queue.json": 1615994,
+    "master_accessories.json": 151486,
+    "master_accessory_fitment_queue.json": 215302
+  }
+}

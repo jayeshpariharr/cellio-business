@@ -1,45 +1,70 @@
 import React from 'react';
 
-export function BrandLogo({ variant = 'light', compact = false, className = '' }) {
-  // variant: 'light' (for white/light surfaces), 'dark' (for navy/blue surfaces)
-  const iconSrc = './assets/cellio-icon.svg';
+// Final approved transparent PNG brand assets — DO NOT redraw, recolour, stretch, crop, or modify.
+const APPROVED_ASSETS = {
+  customer: {
+    src: './assets/Cellio_Logo_Transparent.png',
+    width: 1090,
+    height: 299,
+    alt: 'Cellio',
+  },
+  business: {
+    src: './assets/Cellio_Business_Logo_Transparent.png',
+    width: 498,
+    height: 162,
+    alt: 'Cellio Business',
+  },
+  symbol: {
+    src: './assets/Cellio_Symbol_Transparent.png',
+    width: 297,
+    height: 259,
+    alt: 'Cellio',
+  },
+};
 
-  if (compact) {
+export function BrandLogo({
+  surface = 'business', // 'business' | 'customer'
+  variant = 'light',    // 'light' | 'dark' (dark wraps untouched PNG on crisp white plate)
+  compact = false,
+  size = 'md',          // 'sm' | 'md' | 'lg'
+  className = '',
+}) {
+  const asset = compact
+    ? APPROVED_ASSETS.symbol
+    : (APPROVED_ASSETS[surface] || APPROVED_ASSETS.business);
+
+  const heightClass = compact
+    ? (size === 'sm' ? 'h-6' : size === 'lg' ? 'h-10' : 'h-8')
+    : surface === 'business'
+    ? (size === 'sm' ? 'h-7' : size === 'lg' ? 'h-11' : 'h-9')
+    : (size === 'sm' ? 'h-6' : size === 'lg' ? 'h-10' : 'h-8');
+
+  const imgEl = (
+    <img
+      src={asset.src}
+      alt={asset.alt}
+      width={asset.width}
+      height={asset.height}
+      draggable={false}
+      className={`${heightClass} w-auto object-contain block shrink-0 select-none`}
+    />
+  );
+
+  if (variant === 'dark') {
     return (
-      <div className={`inline-flex items-center gap-2 ${className}`}>
-        <img src={iconSrc} alt="Cellio" className="h-8 w-8 rounded-lg shrink-0" />
-      </div>
+      <span
+        className={`inline-flex items-center justify-center rounded-xl bg-white shadow-sm ${
+          compact ? 'p-1' : 'px-2.5 py-1.5'
+        } ${className}`}
+      >
+        {imgEl}
+      </span>
     );
   }
 
   return (
-    <div className={`inline-flex items-center gap-2 select-none ${className}`}>
-      <img src={iconSrc} alt="" className="h-7 w-7 rounded-lg shrink-0" aria-hidden="true" />
-      <span
-        className={`inline-flex items-baseline text-[22px] font-extrabold leading-none tracking-[-0.045em] ${
-          variant === 'dark' ? 'text-white' : 'text-[#1458DD]'
-        }`}
-        aria-label="Cellio"
-      >
-        <span>cell</span>
-        <span className="relative inline-block">
-          <span>ı</span>
-          <span
-            className="absolute left-1/2 -translate-x-1/2 top-[0.04em] h-[0.23em] w-[0.23em] rounded-full bg-[#FFB800]"
-            aria-hidden="true"
-          />
-        </span>
-        <span>o</span>
-      </span>
-      <span
-        className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider border ${
-          variant === 'dark'
-            ? 'border-white/20 bg-white/10 text-[#FFB800]'
-            : 'border-[#DCE8FF] bg-[#EFF5FF] text-[#103FA3]'
-        }`}
-      >
-        Business
-      </span>
-    </div>
+    <span className={`inline-flex items-center shrink-0 ${className}`}>
+      {imgEl}
+    </span>
   );
 }

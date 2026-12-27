@@ -12,6 +12,7 @@ import {
 import { TRANSLATIONS } from '../i18n/translations';
 import { validateSlabs, validateOrderQty, calculateLinePricing, groupCartBySupplier, canTransitionB2BOrder, computePoolAllocation } from '../utils/pricing';
 import { enforceSupplierEvidenceStatus } from '../utils/compatibility';
+import { applySharedLotMovement, canPublishMasterRecord, CATALOG_REQUEST_STAGES } from '../utils/masterCatalog';
 import {
   DEVICE_BRANDS, DEVICE_MODELS, DEVICE_VARIANTS, CANONICAL_PARTS,
   PART_COMPATIBILITIES, B2B_SERVICES_SEED, SUPPLIER_STOREFRONTS,
@@ -58,8 +59,18 @@ export function BusinessProvider({ children }) {
             supplierStorefronts: parsed.supplierStorefronts?.length ? parsed.supplierStorefronts : [...SUPPLIER_STOREFRONTS],
             serviceOrders: Array.isArray(parsed.serviceOrders) ? parsed.serviceOrders : seed.serviceOrders,
             partRequests: Array.isArray(parsed.partRequests) ? parsed.partRequests : seed.partRequests,
+            masterCatalogRequests: Array.isArray(parsed.masterCatalogRequests) ? parsed.masterCatalogRequests : seed.masterCatalogRequests,
+            masterImportHistory: Array.isArray(parsed.masterImportHistory) ? parsed.masterImportHistory : seed.masterImportHistory,
+            savedMasterIds: Array.isArray(parsed.savedMasterIds) ? parsed.savedMasterIds : seed.savedMasterIds,
+            publishedMasterAccessories: Array.isArray(parsed.publishedMasterAccessories) ? parsed.publishedMasterAccessories : [],
             wholesaleCatalog: (parsed.wholesaleCatalog || []).some((w) => w.canonicalPartId)
-              ? parsed.wholesaleCatalog
+              ? parsed.wholesaleCatalog.map((w) => (
+                  w.pillar === 'spare_parts' && /gsmarena\.com/i.test(w.img || '')
+                    ? { ...w, img: '' }
+                    : w.id === 'ws-pc-nvme1tb' && /hp\.widen\.net/i.test(w.img || '')
+                    ? { ...w, img: '' }
+                    : w
+                ))
               : seed.wholesaleCatalog,
           };
         }
@@ -1607,6 +1618,230 @@ export function BusinessProvider({ children }) {
     toast('Demo data reset to fresh defaults.', 'info');
   }, [state.businessProfile.mode, state.businessProfile.size, toast]);
 
+  // === MASTER CATALOGUE ACTIONS (Shared Lots, Requests, Imports, Eligibility) ===
+  const addMasterItemToInventory = useCallback((item, payload = {}) => {
+    const qty = Math.max(1, Math.floor(Number(payload.qty) || 1));
+    const purchaseCost = Number(payload.purchaseCost) || 0;
+    const sellingPrice = Number(payload.sellingPrice) || 0;
+    const kind = payload.kind || 'exact_part';
+    if (kind === 'research_queue' || kind === 'fitment_queue' || kind === 'accessory_type') {
+      toast('Research targets and generic templates cannot be added directly to confirmed inventory.', 'error');
+      return { ok: false };
+    }
+    const compatList = Array.isArray(payload.compatible) && payload.compatible.length
+      ? payload.compatible
+      : (item.modelsNamed || []);
+    const lotId = `sp-lot-${item.id}-${Date.now().toString(36).slice(-4)}`;
+    let modeAdded = 'spare';
+    setState((prev) => {
+      if (kind === 'named_accessory') {
+        modeAdded = 'retail';
+        const prodId = `p-mac-${item.id}-${Date.now().toString(36).slice(-3)}`;
+        const newProd = {
+          id: prodId,
+          masterAccessoryId: item.id,
+          brand: item.brand || 'Accessory',
+          model: item.name,
+          category: 'Electronics Accessory',
+          serialized: false,
+          serialType: 'none',
+          taxRate: prev.businessProfile.taxEnabled ? 18 : 0,
+          hsn: '8504',
+          reorderLevel: Number(payload.reorderLevel) || 2,
+          supplierId: payload.supplierId || prev.suppliers[0]?.id || '',
+          warranty: payload.warranty || 'Supplier warranty (verify terms)',
+          sourceUrl: item.sourceUrl || '',
+          variants: [{
+            id: `v-${prodId}`,
+            label: payload.batch ? `Batch ${payload.batch}` : (item.manufacturerSku || 'Standard'),
+            sku: item.manufacturerSku || item.id,
+            barcode: '',
+            specs: { compatibility: item.compatibility || '', publishedSpecs: item.specs || '' },
+            qty,
+            mrp: sellingPrice,
+            purchasePrice: purchaseCost,
+            sellingPrice,
+            published: false, // Never auto-publish without merchant review
+            publicPrice: sellingPrice,
+            publicQty: 0,
+            listingStatus: 'draft',
+            lastStockConfirmedAt: nowDate(),
+            units: [],
+          }],
+        };
+        return {
+          ...prev,
+          products: [newProd, ...prev.products],
+          stockMovements: [
+            { id: `SM-${Date.now().toString(36).slice(-5)}`, date: nowStamp(), item: `${item.brand} ${item.name}`, sku: item.manufacturerSku || item.id, qty, reason: `Added from Master Catalogue (${item.id})`, branchId: payload.branchId || 'b1' },
+            ...prev.stockMovements,
+          ],
+          auditLog: logAudit(prev, `Added master accessory ${item.id} (${qty} units) to retail inventory`),
+        };
+      }
+      // Spare part — ALWAYS keeps masterPartId for single shared inventory pool across compatible models!
+      const newLot = {
+        id: lotId,
+        masterPartId: item.id,
+        name: item.name || `${item.brand} ${item.model} ${item.partType || ''}`.trim(),
+        category: item.category === 'Power' ? 'Batteries' : item.category === 'Camera' ? 'Cameras' : item.category === 'Display' ? 'Displays' : item.category || 'Repair consumables',
+        mpnMarkings: item.mpnMarkingsRaw || '',
+        compatible: compatList,
+        compatibleCodes: payload.compatibleCodes || [],
+        sku: String(item.supplierSku || item.id), // Preserves leading zeros!
+        supplierId: payload.supplierId || prev.suppliers[0]?.id || '',
+        qty,
+        reservedQty: 0,
+        damagedQty: 0,
+        returnedQty: 0,
+        consumedQty: 0,
+        warrantyReplacedQty: 0,
+        reorderLevel: Number(payload.reorderLevel) || 2,
+        purchaseCost,
+        installPrice: sellingPrice,
+        quality: payload.quality || item.qualityClaim || 'Compatible replacement',
+        warranty: payload.warranty || '90 days replacement warranty',
+        batch: payload.batch || 'LOT-MASTER',
+        revision: payload.revision || '',
+        location: payload.location || 'Bin M1',
+        branchId: payload.branchId || prev.branches[0]?.id || 'b1',
+        verificationState: item.verificationState || 'supplier_listed',
+        sourceUrl: item.sourceUrl || '',
+        notes: payload.notes || '',
+      };
+      return {
+        ...prev,
+        spareParts: [newLot, ...prev.spareParts],
+        stockMovements: [
+          { id: `SM-${Date.now().toString(36).slice(-5)}`, date: nowStamp(), item: newLot.name, sku: newLot.sku, qty, reason: `Added shared lot from Master Catalogue (${item.id})`, branchId: newLot.branchId },
+          ...prev.stockMovements,
+        ],
+        auditLog: logAudit(prev, `Added master part lot ${item.id} (${qty} shared units across ${compatList.length || 1} model(s))`),
+      };
+    });
+    toast(
+      modeAdded === 'retail'
+        ? `Added ${qty} × ${item.name} to retail inventory (draft, not auto-published).`
+        : `Added ${qty} shared unit(s) of ${item.id} to spare parts inventory.`,
+      'success'
+    );
+    return { ok: true, lotId };
+  }, [toast]);
+
+  const applyMasterLotMovement = useCallback((lotId, move) => {
+    let result = { ok: false };
+    setState((prev) => {
+      const lot = prev.spareParts.find((sp) => sp.id === lotId);
+      if (!lot) {
+        result = { ok: false, error: 'Inventory lot not found.' };
+        return prev;
+      }
+      const res = applySharedLotMovement(lot, move);
+      result = res;
+      if (!res.ok) return prev;
+      return {
+        ...prev,
+        spareParts: prev.spareParts.map((sp) => (sp.id === lotId ? res.lot : sp)),
+        stockMovements: [
+          { id: `SM-${Date.now().toString(36).slice(-5)}`, date: nowStamp(), item: lot.name, sku: lot.sku, qty: res.delta, reason: `${move.reason || res.reason}${lot.masterPartId ? ` [${lot.masterPartId} shared pool]` : ''}`, branchId: lot.branchId || 'b1' },
+          ...prev.stockMovements,
+        ],
+        auditLog: logAudit(prev, `${res.reason}: ${move.qty} × ${lot.masterPartId || lot.sku}`),
+      };
+    });
+    if (!result.ok) toast(result.error || 'Movement failed.', 'error');
+    else toast(`${result.reason} (${move.qty} unit${move.qty > 1 ? 's' : ''}) recorded.`, 'success');
+    return result;
+  }, [toast]);
+
+  const toggleSaveMasterItem = useCallback((id) => {
+    setState((prev) => {
+      const cur = prev.savedMasterIds || [];
+      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [id, ...cur];
+      return { ...prev, savedMasterIds: next };
+    });
+  }, []);
+
+  const submitMasterCatalogRequest = useCallback((payload) => {
+    const reqId = `CREQ-${Date.now().toString(36).slice(-5).toUpperCase()}`;
+    setState((prev) => ({
+      ...prev,
+      masterCatalogRequests: [
+        {
+          id: reqId,
+          date: nowDate(),
+          type: payload.type || 'Missing spare part',
+          targetId: payload.targetId || '',
+          brand: payload.brand || '',
+          model: payload.model || '',
+          partName: payload.partName || '',
+          notes: payload.notes || '',
+          sourceUrl: payload.sourceUrl || '',
+          evidence: payload.evidence || 'Submitted — pending review',
+          stage: 'Requested',
+          requestedBy: prev.businessProfile.ownerName || 'Merchant',
+          history: [{ at: nowStamp(), stage: 'Requested', note: payload.notes || 'Submitted from Master Catalogue.' }],
+        },
+        ...(prev.masterCatalogRequests || []),
+      ],
+      auditLog: logAudit(prev, `Submitted catalogue request ${reqId}: ${payload.type}`),
+    }));
+    toast(`Request ${reqId} queued for internal research & verification.`, 'success');
+    return reqId;
+  }, [toast]);
+
+  const advanceMasterCatalogRequest = useCallback((reqId, nextStage, note = '') => {
+    if (!CATALOG_REQUEST_STAGES.includes(nextStage)) return;
+    setState((prev) => ({
+      ...prev,
+      masterCatalogRequests: (prev.masterCatalogRequests || []).map((r) =>
+        r.id === reqId
+          ? {
+              ...r,
+              stage: nextStage,
+              updatedAt: nowStamp(),
+              history: [...(r.history || []), { at: nowStamp(), stage: nextStage, note: note || `Moved to ${nextStage}.` }],
+            }
+          : r
+      ),
+      auditLog: logAudit(prev, `Catalogue request ${reqId} → ${nextStage}`),
+    }));
+    toast(`Request ${reqId} updated to ${nextStage}.`, 'info');
+  }, [toast]);
+
+  const publishMasterEligibleItem = useCallback((item, kind, price = 0) => {
+    const check = canPublishMasterRecord(item, kind);
+    if (!check.allowed) {
+      toast(`Publish blocked: ${check.reason}`, 'error');
+      return { ok: false, reason: check.reason };
+    }
+    setState((prev) => ({
+      ...prev,
+      publishedMasterAccessories: [
+        { id: item.id, kind, name: item.name, brand: item.brand || '', price: Number(price) || 0, publishedAt: nowStamp(), status: 'Draft Published' },
+        ...(prev.publishedMasterAccessories || []).filter((x) => x.id !== item.id),
+      ],
+      auditLog: logAudit(prev, `Published eligible master item ${item.id} (${kind})`),
+    }));
+    toast(`${item.id} marked eligible & added to Cellio draft listings.`, 'success');
+    return { ok: true };
+  }, [toast]);
+
+  const recordMasterImport = useCallback((summary) => {
+    setState((prev) => ({
+      ...prev,
+      masterImportHistory: [
+        {
+          id: `IMP-${Date.now().toString(36).slice(-5).toUpperCase()}`,
+          at: nowStamp(),
+          ...summary,
+        },
+        ...(prev.masterImportHistory || []),
+      ],
+      auditLog: logAudit(prev, `Imported ${summary.fileName} (${summary.inserted} new, ${summary.updated} updated, ${summary.duplicates} dup)`),
+    }));
+  }, []);
+
   const value = {
     state, updateState, activeRoute, navigate, routeIntent, clearRouteIntent,
     globalSearch, setGlobalSearch, toasts, toast, dismissToast, t,
@@ -1622,6 +1857,8 @@ export function BusinessProvider({ children }) {
     checkoutB2BCart, placeDirectB2BOrder, transitionB2BOrder, receiveB2BOrderGRN,
     recordB2BOrderInvoice, recordB2BOrderPayment, saveWholesaleListing, toggleWholesalePublished,
     bulkImportWholesaleListings, requestPart, createServiceOrder, transitionServiceOrder,
+    addMasterItemToInventory, applyMasterLotMovement, toggleSaveMasterItem,
+    submitMasterCatalogRequest, advanceMasterCatalogRequest, publishMasterEligibleItem, recordMasterImport,
     workspace, switchWorkspace,
     receiveUdhariPayment, exportBackupJSON, importBackupJSON, resetDemoData,
     genId, nowDate, nowStamp,

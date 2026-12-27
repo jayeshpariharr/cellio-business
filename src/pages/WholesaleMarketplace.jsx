@@ -3,10 +3,12 @@ import {
   Search, ShoppingCart, Heart, ShieldCheck, Truck, FileText, Package,
   Plus, Minus, Trash2, CheckCircle2, Sparkles, ArrowRight, Wrench,
   MapPin, RotateCcw, Store, AlertTriangle, Info, Cpu, Layers, Clock,
-  ChevronDown, ChevronUp, X, Ban, Send,
+  ChevronDown, ChevronUp, X, Ban, Send, ArrowLeft, Share2,
 } from 'lucide-react';
 import { useBusiness } from '../context/BusinessContext';
 import { Card, Button, Badge, Modal, formatINR } from '../components/UI';
+import { SparePartVisual } from '../components/SparePartVisual';
+import { B2BProductDetailPage } from '../components/B2BProductDetailPage';
 import { calculateLinePricing, validateOrderQty, groupCartBySupplier } from '../utils/pricing';
 import { EXTENSIBLE_TAXONOMY } from '../data/canonicalCatalog';
 import {
@@ -169,10 +171,20 @@ export function WholesaleMarketplace() {
   const groupedCart = useMemo(() => groupCartBySupplier(cartEnriched), [cartEnriched]);
   const totalCartItems = cartEnriched.reduce((s, c) => s + c.qty, 0);
 
+  const [detailTab, setDetailTab] = useState('info');
+
   const openProduct = (item) => {
     setSelected(item);
+    setDetailTab('info');
     setQty(Math.max(1, Number(item.moq) || 1));
     setCompatSearch('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const scrollToDetailSec = (tabId, secId) => {
+    setDetailTab(tabId);
+    const el = document.getElementById(secId);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const selectedCalc = selected ? calculateLinePricing(selected, qty) : null;
@@ -202,15 +214,14 @@ export function WholesaleMarketplace() {
         <button
           type="button"
           onClick={() => openProduct(item)}
-          className="relative h-40 w-full rounded-xl bg-[#F8FAFD] border border-[#EEF2F6] p-3 flex items-center justify-center overflow-hidden text-left"
+          className="relative h-44 w-full rounded-xl bg-white border border-[#EEF2F6] p-2 flex items-center justify-center overflow-hidden text-left"
         >
-          {item.img ? (
+          {item.pillar === 'spare_parts' || item.pillar === 'tools_consumables' || item.componentType === 'storage' ? (
+            <SparePartVisual item={item} size="card" />
+          ) : item.img ? (
             <img referrerpolicy="no-referrer" loading="lazy" src={item.img} alt={item.title} className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform" />
           ) : (
-            <div className="flex flex-col items-center gap-1 text-[#94A3B8]">
-              <Package className="h-9 w-9" />
-              <span className="text-[10px] font-semibold">No Photo (Demo)</span>
-            </div>
+            <SparePartVisual item={item} size="card" />
           )}
           {outOfStock ? (
             <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#FEE2E2] border border-[#FCA5A5] text-[10px] font-bold text-[#991B1B]">Out of Stock</span>
@@ -275,8 +286,47 @@ export function WholesaleMarketplace() {
     );
   };
 
+  const similarListings = useMemo(() => {
+    if (!selected) return [];
+    return catalog
+      .filter((w) => w.id !== selected.id)
+      .sort((a, b) => Number(b.pillar === selected.pillar) - Number(a.pillar === selected.pillar))
+      .slice(0, 4);
+  }, [selected, catalog]);
+
   return (
     <div className="space-y-4">
+      {selected ? (
+        <B2BProductDetailPage
+          selected={selected}
+          selectedCanonical={selectedCanonical}
+          selectedCalc={selectedCalc}
+          selectedQtyCheck={selectedQtyCheck}
+          selectedAltOffers={selectedAltOffers}
+          selectedReverseCompat={selectedReverseCompat}
+          similarListings={similarListings}
+          qty={qty}
+          setQty={setQty}
+          compatSearch={compatSearch}
+          setCompatSearch={setCompatSearch}
+          detailTab={detailTab}
+          onScrollTab={scrollToDetailSec}
+          saved={(state.savedWholesaleIds || []).includes(selected.id)}
+          supplierSaved={(state.savedSupplierIds || []).includes(selected.supplierId)}
+          onBack={() => setSelected(null)}
+          onToggleSave={() => toggleSaveWholesale(selected.id)}
+          onToggleSaveSupplier={() => { toggleSaveSupplier(selected.supplierId); toast('Supplier bookmark updated.', 'info'); }}
+          onShare={() => toast('Share link copied (demo preview).', 'info')}
+          onAddToCart={() => { if (addToB2BCart(selected.id, qty, linkedJobId)) setSelected(null); }}
+          onOrderNow={() => {
+            const oid = placeDirectB2BOrder(selected.id, qty, linkedJobId);
+            if (oid) { setSelected(null); navigate('orders'); }
+          }}
+          onRequestQuote={() => { setSelected(null); setView('rfqs'); }}
+          onOpenListing={openProduct}
+        />
+      ) : (
+        <>
       {/* CONSUMER-STYLE MARKETPLACE HERO & SEARCH BAR */}
       <section className="rounded-2xl bg-gradient-to-br from-[#1458DD] via-[#103FA3] to-[#15243B] text-white p-4 sm:p-6 shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
@@ -758,179 +808,8 @@ export function WholesaleMarketplace() {
           )}
         </>
       )}
-
-      {/* COMPLETE PRODUCT DETAIL MODAL (REVERSE COMPATIBILITY + ALT SUPPLIER OFFERS + SLABS) */}
-      <Modal
-        open={Boolean(selected)}
-        onClose={() => setSelected(null)}
-        title={selected?.title || 'Wholesale Product'}
-        size="xl"
-        footer={selected && (
-          <div className="flex flex-wrap items-center justify-between w-full gap-2">
-            <div className="text-xs text-[#475569]">
-              Total ({selectedCalc.qty} {selected.uom || 'unit'}): <strong className="text-base text-[#103FA3] tabular">{formatINR(selectedCalc.total)}</strong>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" size="sm" onClick={() => { setSelected(null); setView('rfqs'); }}>
-                Request Quote
-              </Button>
-              <Button variant="secondary" size="sm" disabled={(selected.publishedQty ?? 0) <= 0 || !selectedQtyCheck.valid} onClick={() => { if (addToB2BCart(selected.id, qty, linkedJobId)) setSelected(null); }}>
-                Add to Cart
-              </Button>
-              <Button size="sm" disabled={(selected.publishedQty ?? 0) <= 0 || !selectedQtyCheck.valid} onClick={() => {
-                const oid = placeDirectB2BOrder(selected.id, qty, linkedJobId);
-                if (oid) { setSelected(null); navigate('orders'); }
-              }}>
-                Order Now
-              </Button>
-            </div>
-          </div>
-        )}
-      >
-        {selected && (
-          <div className="space-y-5 text-xs">
-            <div className="grid md:grid-cols-12 gap-5">
-              {/* Left: Photo & Supplier */}
-              <div className="md:col-span-5 space-y-3">
-                <div className="h-52 rounded-2xl bg-[#F8FAFD] border border-[#E2E8F0] p-4 flex items-center justify-center">
-                  {selected.img ? <img referrerpolicy="no-referrer" src={selected.img} alt={selected.title} className="max-h-full max-w-full object-contain" /> : <Package className="h-12 w-12 text-[#94A3B8]" />}
-                </div>
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFD] p-3 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[#172033]">{selected.supplierName}</span>
-                    <button type="button" onClick={() => { toggleSaveSupplier(selected.supplierId); toast('Supplier bookmark updated.', 'info'); }} className="text-[11px] font-bold text-[#1458DD] shrink-0">
-                      {(state.savedSupplierIds || []).includes(selected.supplierId) ? 'Saved ✓' : '+ Save'}
-                    </button>
-                  </div>
-                  <div className="text-[#475569] inline-flex items-center gap-1"><Truck className="h-3.5 w-3.5 text-[#1458DD]" /> {selected.deliveryCoverage}</div>
-                  <div className="text-[#64748B]">Lead time: {selected.leadTime} · {selected.creditAvailable}</div>
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <div className="rounded-lg bg-white border border-[#E2E8F0] p-2"><span className="text-[#64748B] block">MPN / Canonical</span><strong className="break-all">{selectedCanonical?.mpn || selected.mpn || '—'}</strong></div>
-                  <div className="rounded-lg bg-white border border-[#E2E8F0] p-2"><span className="text-[#64748B] block">Merchant SKU</span><strong>{selected.merchantSku || '—'}</strong></div>
-                  <div className="rounded-lg bg-white border border-[#E2E8F0] p-2"><span className="text-[#64748B] block">Pack / UOM</span><strong>{selected.packSize}</strong></div>
-                  <div className="rounded-lg bg-white border border-[#E2E8F0] p-2"><span className="text-[#64748B] block">Published Stock</span><strong>{selected.publishedQty} avail</strong></div>
-                </div>
-              </div>
-
-              {/* Right: Slabs, Qty, Specs */}
-              <div className="md:col-span-7 space-y-3">
-                <div className="flex flex-wrap gap-1.5">
-                  <Badge tone="blue">{selected.subCategory || selected.category}</Badge>
-                  <Badge tone="amber">{selected.condition || 'New'}</Badge>
-                  <Badge tone="slate">{selected.qualityGrade}</Badge>
-                  {selected.isDemoData && <Badge tone="slate">Demo Data</Badge>}
-                </div>
-                <p className="text-[#475569]">{selected.spec}</p>
-                <div className="rounded-lg bg-[#F8FAFD] border border-[#E2E8F0] p-2.5 text-[11px]">
-                  <strong>Warranty &amp; Replacement:</strong> {selected.warranty} · {selected.replacementTerms}
-                </div>
-
-                {/* Interactive Quantity Pricing Slabs */}
-                <div className="rounded-xl border border-[#DCE8FF] overflow-hidden">
-                  <div className="bg-[#EFF5FF] px-3 py-2 font-bold text-[#103FA3] flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5" /> Quantity Pricing Slabs ({selected.taxInclusive ? 'GST Inclusive' : `+ ${selected.gstRate}% GST`})
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-[#E2E8F0] bg-white">
-                    {(selected.slabs || []).map((s, idx) => {
-                      const active = qty >= s.minQty && (s.maxQty == null || qty <= s.maxQty);
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => setQty(s.minQty)}
-                          className={`p-2.5 text-center transition-colors ${active ? 'bg-[#1458DD] text-white' : 'hover:bg-[#EFF5FF]'}`}
-                        >
-                          <div className="text-[10px] opacity-85">{s.minQty}{s.maxQty == null ? '+' : `–${s.maxQty}`} units</div>
-                          <div className="text-sm font-extrabold tabular">{formatINR(s.unitPrice)}</div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Qty Stepper */}
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] p-3">
-                  <div>
-                    <div className="font-bold text-[#172033]">Order Quantity</div>
-                    <div className="text-[10px] text-[#64748B]">MOQ {selected.moq} · Increment +{selected.qtyIncrement || 1}</div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => setQty((q) => Math.max(selected.moq, q - (selected.qtyIncrement || 1)))} className="w-9 h-9 rounded-lg border border-[#CBD5E1] flex items-center justify-center"><Minus className="h-4 w-4" /></button>
-                    <input type="number" className="w-20 h-9 rounded-lg border border-[#CBD5E1] text-center font-extrabold tabular" value={qty} onChange={(e) => setQty(Number(e.target.value) || 0)} />
-                    <button type="button" onClick={() => setQty((q) => Math.min(Math.max(selected.moq, selected.publishedQty || 0), q + (selected.qtyIncrement || 1)))} className="w-9 h-9 rounded-lg border border-[#CBD5E1] flex items-center justify-center"><Plus className="h-4 w-4" /></button>
-                  </div>
-                </div>
-                {!selectedQtyCheck.valid && <div className="text-xs font-bold text-[#C93636]">{selectedQtyCheck.error}</div>}
-                <div className="rounded-xl bg-[#F8FAFD] border border-[#E2E8F0] p-3 space-y-1 tabular">
-                  <div className="flex justify-between"><span className="text-[#64748B]">Applied Slab Rate</span><strong>{formatINR(selectedCalc.unitPrice)} / unit</strong></div>
-                  {selectedCalc.volumeDiscount > 0 && <div className="flex justify-between text-[#16865B]"><span>Volume Savings</span><strong>−{formatINR(selectedCalc.volumeDiscount)}</strong></div>}
-                  <div className="flex justify-between"><span className="text-[#64748B]">Subtotal</span><strong>{formatINR(selectedCalc.subtotal)}</strong></div>
-                  <div className="flex justify-between"><span className="text-[#64748B]">GST ({selectedCalc.gstRate}% {selectedCalc.taxInclusive ? 'incl.' : 'excl.'})</span><strong>{formatINR(selectedCalc.taxAmount)}</strong></div>
-                  <div className="flex justify-between text-sm pt-1 border-t border-[#E2E8F0]"><span className="font-extrabold">Estimated Payable (excl. shipping)</span><strong className="text-[#103FA3]">{formatINR(selectedCalc.total)}</strong></div>
-                </div>
-              </div>
-            </div>
-
-            {/* OTHER SUPPLIER OFFERS FOR SAME CANONICAL PART */}
-            {selectedAltOffers.length > 0 && (
-              <div className="rounded-xl border border-[#E2E8F0] p-3.5 space-y-2">
-                <div className="font-extrabold text-[#172033]">Other Supplier Offers for Canonical Part ({selectedCanonical?.mpn})</div>
-                <p className="text-[10px] text-[#64748B]">Materially different quality grades and conditions are kept explicitly separated.</p>
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {selectedAltOffers.map((alt) => (
-                    <div key={alt.id} className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] p-2.5 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-bold truncate">{alt.supplierName}</div>
-                        <div className="text-[10px] text-[#64748B]">{alt.qualityGrade} · {alt.condition} · MOQ {alt.moq}</div>
-                        <div className="font-extrabold text-[#103FA3] tabular">{formatINR(alt.unitPrice)}/{alt.uom || 'u'} ({alt.publishedQty} avail)</div>
-                      </div>
-                      <Button size="xs" variant="secondary" onClick={() => openProduct(alt)}>Switch</Button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* REVERSE COMPATIBILITY: COMPATIBLE DEVICES */}
-            <div className="rounded-xl border border-[#DCE8FF] overflow-hidden">
-              <div className="bg-[#EFF5FF] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="font-extrabold text-[#103FA3]">Compatible Devices (Reverse Compatibility Lookup)</div>
-                  <div className="text-[10px] text-[#475569]">One canonical part entry mapped many-to-many to exact hardware variants (synthetic demo mappings).</div>
-                </div>
-                <input
-                  className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 text-[11px] w-48"
-                  placeholder="Search model / code…"
-                  value={compatSearch}
-                  onChange={(e) => setCompatSearch(e.target.value)}
-                />
-              </div>
-              {selectedReverseCompat.length === 0 ? (
-                <div className="p-4 text-[11px] text-[#64748B] bg-white">No device-specific compatibility mappings recorded for this item yet.</div>
-              ) : (
-                <div className="divide-y divide-[#F1F5F9] bg-white max-h-60 overflow-y-auto">
-                  {selectedReverseCompat.map((rc) => (
-                    <div key={rc.id} className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-extrabold text-[#172033]">{rc.displayLabel}</span>
-                          <Badge tone={rc.meta.tone}>{rc.meta.label}</Badge>
-                        </div>
-                        <div className="text-[10px] text-[#475569]">
-                          <strong>Source:</strong> {rc.evidenceSource} {rc.verifiedAt ? `· ${rc.verifiedAt}` : ''} · <strong>Reviewer:</strong> {rc.reviewer}
-                        </div>
-                        {rc.limitations && <div className="text-[10px] text-[#64748B]">Note: {rc.limitations}</div>}
-                      </div>
-                      <span className="text-[10px] font-bold text-[#64748B] shrink-0">{rc.compatibilityType}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </Modal>
+        </>
+      )}
 
       {/* REQUEST MISSING / UNAVAILABLE PART MODAL */}
       <Modal

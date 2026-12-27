@@ -115,6 +115,10 @@ export function createCleanState({ profile = {}, mode = 'both', size = 'small_sh
     cashClosedToday: false,
     rolePermissions: null,
     adminSimMode: false, // separates platform-admin ad review from merchant UI
+    masterCatalogRequests: [],
+    masterImportHistory: [],
+    savedMasterIds: [],
+    publishedMasterAccessories: [],
   };
 }
 
@@ -442,7 +446,7 @@ export function createSeedState(preset = 'both') {
       supplierId: 'sup3', supplierName: 'Business B — Apex Spare Components (Demo)', supplierCity: 'Vapi / Surat',
       category: 'Mobile Displays', title: 'iPhone 13 Soft OLED Display Assembly (Complete)',
       spec: '6.1" OLED • Touch Digitizer Integrated • True Tone IC transferable', compatibility: ['Apple iPhone 13', 'A2633', 'A2482'],
-      qualityGrade: 'Compatible replacement (Soft OLED)', img: 'https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-13.jpg',
+      qualityGrade: 'Compatible replacement (Soft OLED)', img: '',
       totalStock: 20, publishedQty: 20, offlineReserved: 0, moq: 1, qtyIncrement: 1, packSize: '1 pc ESD tray', uom: 'assembly',
       baseUnitPrice: 3950, unitPrice: 3850, mrp: 6800, gstRate: 18, taxInclusive: false,
       slabs: [
@@ -460,7 +464,7 @@ export function createSeedState(preset = 'both') {
       supplierId: 'sup1', supplierName: 'Shree Sai Telecom Distributors (Demo)', supplierCity: 'Surat / Vapi',
       category: 'Mobile Displays', title: 'iPhone 13 OLED Assembly — Premium Pulled Grade',
       spec: '6.1" OLED • Re-glassed original IC • Checked dead-pixel free', compatibility: ['Apple iPhone 13', 'A2633'],
-      qualityGrade: 'Premium pulled / re-glassed (distinct grade)', img: 'https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-13.jpg',
+      qualityGrade: 'Premium pulled / re-glassed (distinct grade)', img: '',
       totalStock: 8, publishedQty: 6, offlineReserved: 2, moq: 1, qtyIncrement: 1, packSize: '1 pc protective box', uom: 'assembly',
       baseUnitPrice: 5400, unitPrice: 5250, mrp: 8900, gstRate: 18, taxInclusive: false,
       slabs: [
@@ -477,7 +481,7 @@ export function createSeedState(preset = 'both') {
       supplierId: 'sup3', supplierName: 'Apex Spare Components (Demo)', supplierCity: 'Vapi',
       category: 'Display Glass Only', title: 'iPhone 13 Front Outer Glass Lens Only (No OLED/Touch)',
       spec: 'Cover glass + OCA sheet only • Requires laminating machine', compatibility: ['Apple iPhone 13', 'A2633'],
-      qualityGrade: 'Consumable replacement glass', img: 'https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-13.jpg',
+      qualityGrade: 'Consumable replacement glass', img: '',
       totalStock: 80, publishedQty: 60, offlineReserved: 20, moq: 2, qtyIncrement: 1, packSize: '5 pcs foam tray', uom: 'piece',
       baseUnitPrice: 180, unitPrice: 165, mrp: 450, gstRate: 18, taxInclusive: false,
       slabs: [
@@ -494,7 +498,7 @@ export function createSeedState(preset = 'both') {
       supplierId: 'sup3', supplierName: 'Apex Spare Components (Demo)', supplierCity: 'Vapi',
       category: 'Mobile Batteries', title: 'iPhone 13 Replacement Battery Cell (3227mAh)',
       spec: 'Li-ion polymer • Pull tab strips (temporarily out of stock)', compatibility: ['Apple iPhone 13', 'A2633'],
-      qualityGrade: 'Compatible replacement', img: 'https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-13.jpg',
+      qualityGrade: 'Compatible replacement', img: '',
       totalStock: 0, publishedQty: 0, offlineReserved: 0, moq: 1, qtyIncrement: 1, packSize: '1 pc ESD pouch', uom: 'piece',
       baseUnitPrice: 790, unitPrice: 750, mrp: 1600, gstRate: 18, taxInclusive: false,
       slabs: [{ minQty: 1, maxQty: null, unitPrice: 750 }],
@@ -543,7 +547,7 @@ export function createSeedState(preset = 'both') {
       supplierId: 'sup3', supplierName: 'Apex Spare Components (Demo)', supplierCity: 'Vapi',
       category: 'Mobile Batteries', title: 'Galaxy S22 Replacement Li-Ion Battery (EB-BS901)',
       spec: '3700 mAh • Zero cycle • Pre-cut adhesive', compatibility: ['Samsung Galaxy S22', 'SM-S901E'],
-      qualityGrade: 'Compatible replacement', img: 'https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s25-sm-s931.jpg',
+      qualityGrade: 'Compatible replacement', img: '',
       totalStock: 45, publishedQty: 35, offlineReserved: 10, moq: 1, qtyIncrement: 1, packSize: '1 pc ESD pouch', uom: 'piece',
       baseUnitPrice: 920, unitPrice: 890, mrp: 1800, gstRate: 18, taxInclusive: false,
       slabs: [
@@ -561,7 +565,7 @@ export function createSeedState(preset = 'both') {
       supplierId: 'sup3', supplierName: 'Apex Spare Components (Demo)', supplierCity: 'Vapi',
       category: 'Charging Boards', title: 'OnePlus Nord CE 3 Type-C Charging Sub-Board',
       spec: 'Complete mic + USB-C port IC board (CPH2467)', compatibility: ['OnePlus Nord CE 3', 'CPH2467'],
-      qualityGrade: 'Compatible replacement', img: 'https://fdn2.gsmarena.com/vv/bigpic/oneplus-13.jpg',
+      qualityGrade: 'Compatible replacement', img: '',
       totalStock: 60, publishedQty: 50, offlineReserved: 10, moq: 1, qtyIncrement: 1, packSize: '1 pc anti-static bag', uom: 'piece',
       baseUnitPrice: 360, unitPrice: 340, mrp: 950, gstRate: 18, taxInclusive: false,
       slabs: [
@@ -578,7 +582,7 @@ export function createSeedState(preset = 'both') {
       supplierId: 'sup3', supplierName: 'Apex Spare Components (Demo)', supplierCity: 'Vapi',
       category: 'Mobile Batteries', title: 'Redmi Note 12 4G Battery (5000mAh BN5H Demo)',
       spec: '5000 mAh • Check 4G vs 5G variant (22111317I)', compatibility: ['Redmi Note 12', '22111317I'],
-      qualityGrade: 'Compatible replacement', img: 'https://fdn2.gsmarena.com/vv/bigpic/xiaomi-redmi-note-14-5g.jpg',
+      qualityGrade: 'Compatible replacement', img: '',
       totalStock: 30, publishedQty: 22, offlineReserved: 8, moq: 1, qtyIncrement: 1, packSize: '1 pc pouch', uom: 'piece',
       baseUnitPrice: 610, unitPrice: 580, mrp: 1350, gstRate: 18, taxInclusive: false,
       slabs: [
@@ -629,7 +633,7 @@ export function createSeedState(preset = 'both') {
       supplierId: 'sup5', supplierName: 'Western IT & Gaming Wholesale (Demo)', supplierCity: 'Mumbai / Vapi',
       category: 'RAM & Storage', title: '1TB PCIe Gen4 M.2 NVMe SSD (Dealer Bulk)',
       spec: 'M.2 2280 • Laptop & Desktop upgrade • 5000 MB/s (demo)', compatibility: ['HP Victus 15', '15-fa0000', 'Desktops'],
-      qualityGrade: 'Genuine manufacturer sealed', img: 'https://hp.widen.net/content/njsgcb4hp9/webp/njsgcb4hp9.png',
+      qualityGrade: 'Genuine manufacturer sealed', img: '',
       totalStock: 50, publishedQty: 40, offlineReserved: 10, moq: 1, qtyIncrement: 1, packSize: '1 pc blister pack', uom: 'unit',
       baseUnitPrice: 5650, unitPrice: 5450, mrp: 8999, gstRate: 18, taxInclusive: false,
       slabs: [
@@ -680,7 +684,7 @@ export function createSeedState(preset = 'both') {
       supplierId: 'sup3', supplierName: 'Apex Spare Components (Demo)', supplierCity: 'Vapi',
       category: 'Mobile Displays', title: 'Samsung Galaxy A54 5G Service Pack OLED (With Frame)',
       spec: '6.4" AMOLED 120Hz • Pre-installed frame & adhesive', compatibility: ['Samsung Galaxy A54 5G', 'SM-A546E'],
-      qualityGrade: 'Genuine manufacturer part (documented)', img: 'https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s25-sm-s931.jpg',
+      qualityGrade: 'Genuine manufacturer part (documented)', img: '',
       totalStock: 14, publishedQty: 12, offlineReserved: 2, moq: 1, qtyIncrement: 1, packSize: '1 pc service box', uom: 'assembly',
       baseUnitPrice: 5250, unitPrice: 5150, mrp: 7900, gstRate: 18, taxInclusive: false,
       slabs: [
@@ -1067,5 +1071,51 @@ export function createSeedState(preset = 'both') {
     cashClosedToday: false,
     rolePermissions: null,
     adminSimMode: false,
+    masterCatalogRequests: [
+      {
+        id: 'CREQ-101',
+        date: daysAgo(1),
+        type: 'Missing compatibility mapping',
+        targetId: 'SP-0001',
+        brand: 'OnePlus',
+        model: 'Nord CE 2 Lite 5G (CPH2381)',
+        partName: '64MP rear main camera (A64V04M)',
+        notes: 'Requesting bench verification note for Indian CPH2381 board revision before public listing.',
+        sourceUrl: 'https://fixpart.co.uk/product/oneplus-4170151-camera',
+        evidence: 'Product page reviewed',
+        stage: 'Under Review',
+        requestedBy: 'Workshop Team (Demo)',
+        history: [
+          { at: `${daysAgo(1)} 10:15`, stage: 'Requested', note: 'Submitted from Master Catalogue detail page.' },
+          { at: `${daysAgo(1)} 14:40`, stage: 'Under Review', note: 'Queued for technician bench verification.' },
+        ],
+      },
+    ],
+    masterImportHistory: [
+      {
+        id: 'IMP-INIT-01',
+        at: '2026-12-27 18:30',
+        fileName: 'Cellio_Mobile_Spare_Parts_Master.xlsx',
+        sheet: 'All 7 Worksheets',
+        inserted: 5476,
+        updated: 0,
+        duplicates: 0,
+        errors: 0,
+        summary: '23 brands · 275 devices · 19 exact parts · 46 compat · 316 supplier listings · 4,756 research rows · 64 part types',
+      },
+      {
+        id: 'IMP-INIT-02',
+        at: '2026-12-27 18:30',
+        fileName: 'Cellio_Mobile_Accessories_Master.xlsx',
+        sheet: 'All 5 Worksheets',
+        inserted: 1121,
+        updated: 0,
+        duplicates: 0,
+        errors: 0,
+        summary: '52 named accessories · 244 accessory types · 825 model fitment queue rows · 18 type categories',
+      },
+    ],
+    savedMasterIds: ['SP-0001', 'SP-0004', 'AC-0001'],
+    publishedMasterAccessories: [],
   };
 }
