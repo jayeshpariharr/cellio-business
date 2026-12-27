@@ -12,78 +12,74 @@ import { ROLES } from '../constants/config';
 import { LANGUAGES } from '../i18n/translations';
 import { Badge, Button } from './UI';
 
-const NAV_GROUPS = [
+// Unified 8-Destination Information Architecture (replaces fragmented 22-item sidebar!)
+const UNIFIED_NAV = [
+  { id: 'home', label: 'Home', icon: LayoutDashboard, defaultRoute: 'dashboard', routes: [{ id: 'dashboard', label: 'Today & Alerts', always: true }] },
+  { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag, defaultRoute: 'wholesale', routes: [{ id: 'wholesale', label: 'Wholesale Shopping', module: 'wholesale' }] },
   {
-    id: 'overview',
-    labelKey: 'grp_overview',
-    items: [{ id: 'dashboard', labelKey: 'nav_dashboard', icon: LayoutDashboard, always: true }],
+    id: 'sell', label: 'Sell', icon: Store, defaultRoute: 'marketplace',
+    routes: [
+      { id: 'marketplace', label: 'Consumer Listings', module: 'marketplace' },
+      { id: 'wholesale_sell', label: 'Wholesale Seller Studio', always: true },
+      { id: 'inquiries', label: 'Inquiries & Quotes', module: 'inquiries' },
+      { id: 'services', label: 'Service Catalogue', module: 'services' },
+      { id: 'ads', label: 'Cellio Ads', module: 'ads' },
+      { id: 'schemes', label: 'Brand Schemes', module: 'schemes' },
+    ],
   },
+  { id: 'orders', label: 'Orders', icon: FileText, defaultRoute: 'orders', routes: [{ id: 'orders', label: 'All Orders & Holds', always: true }] },
   {
-    id: 'sell',
-    labelKey: 'grp_sell',
-    items: [
-      { id: 'inventory', labelKey: 'nav_inventory', icon: Package, module: 'inventory' },
-      { id: 'marketplace', labelKey: 'nav_marketplace', icon: Store, module: 'marketplace' },
-      { id: 'inquiries', labelKey: 'nav_inquiries', icon: MessageSquareQuote, module: 'inquiries' },
-      { id: 'pos', labelKey: 'nav_pos', icon: Receipt, module: 'pos' },
+    id: 'acquire', label: 'Acquire', icon: HandCoins, defaultRoute: 'acquire',
+    routes: [
+      { id: 'acquire', label: 'C2B Sell Requests', module: 'acquire' },
+      { id: 'repick', label: 'RePick & Exchange', module: 'repick' },
     ],
   },
   {
-    id: 'acquire',
-    labelKey: 'grp_acquire',
-    items: [
-      { id: 'acquire', labelKey: 'nav_acquire', icon: HandCoins, module: 'acquire' },
-      { id: 'repick', labelKey: 'nav_repick', icon: Repeat, module: 'repick' },
+    id: 'inventory', label: 'Inventory', icon: Package, defaultRoute: 'inventory',
+    routes: [
+      { id: 'inventory', label: 'Retail Stock & IMEI', module: 'inventory' },
+      { id: 'spare_parts', label: 'Spare Parts', module: 'spare_parts' },
+      { id: 'tools', label: 'Tools & Outsourced', module: 'tools' },
     ],
   },
   {
-    id: 'buy',
-    labelKey: 'grp_buy',
-    items: [
-      { id: 'wholesale', labelKey: 'nav_wholesale', icon: FileText, module: 'wholesale' },
-      { id: 'purchases', labelKey: 'nav_purchases', icon: ShoppingBag, module: 'purchases' },
+    id: 'repairs', label: 'Repairs', icon: Wrench, defaultRoute: 'repair_jobs',
+    routes: [
+      { id: 'repair_jobs', label: 'Repair Jobs', module: 'repair_jobs' },
+      { id: 'leads', label: 'Repair Leads', module: 'leads' },
     ],
   },
   {
-    id: 'repair',
-    labelKey: 'grp_repair',
-    items: [
-      { id: 'leads', labelKey: 'nav_leads', icon: Inbox, module: 'leads' },
-      { id: 'repair_jobs', labelKey: 'nav_repair_jobs', icon: Wrench, module: 'repair_jobs' },
-      { id: 'spare_parts', labelKey: 'nav_spare_parts', icon: Cpu, module: 'spare_parts' },
-      { id: 'services', labelKey: 'nav_services', icon: BookOpen, module: 'services' },
-      { id: 'tools', labelKey: 'nav_tools', icon: Hammer, module: 'tools' },
-    ],
-  },
-  {
-    id: 'manage',
-    labelKey: 'grp_manage',
-    items: [
-      { id: 'customers', labelKey: 'nav_customers', icon: Users, module: 'customers' },
-      { id: 'finance', labelKey: 'nav_finance', icon: Wallet, module: 'finance' },
-      { id: 'staff', labelKey: 'nav_staff', icon: UserCheck, module: 'staff' },
-      { id: 'reports', labelKey: 'nav_reports', icon: BarChart3, module: 'reports' },
-      { id: 'settings', labelKey: 'nav_settings', icon: Settings, always: true },
-    ],
-  },
-  {
-    id: 'grow',
-    labelKey: 'grp_grow',
-    items: [
-      { id: 'schemes', labelKey: 'nav_schemes', icon: Award, module: 'schemes' },
-      { id: 'ads', labelKey: 'nav_ads', icon: Megaphone, module: 'ads' },
-      { id: 'entitlements', labelKey: 'nav_entitlements', icon: Sparkles, module: 'entitlements' },
+    id: 'business', label: 'Business', icon: Building2, defaultRoute: 'pos',
+    routes: [
+      { id: 'pos', label: 'POS Billing', module: 'pos' },
+      { id: 'customers', label: 'Customers & Udhari', module: 'customers' },
+      { id: 'purchases', label: 'Purchases & Suppliers', module: 'purchases' },
+      { id: 'finance', label: 'Finance & Cashbook', module: 'finance' },
+      { id: 'staff', label: 'Staff & Payroll', module: 'staff' },
+      { id: 'reports', label: 'Reports & Audit', module: 'reports' },
+      { id: 'entitlements', label: 'Plans & KYB', module: 'entitlements' },
+      { id: 'settings', label: 'Settings', always: true },
     ],
   },
 ];
+
+const NAV_GROUPS = UNIFIED_NAV.map((n) => ({
+  id: n.id,
+  labelKey: n.label,
+  items: [{ id: n.defaultRoute, labelKey: n.label, icon: n.icon, unifiedGroup: n }],
+}));
 
 export function Layout({ children }) {
   const {
     state, activeRoute, navigate, t, can, isModuleEnabled,
     globalSearch, setGlobalSearch, setActiveBranchId, setDateFilter,
     setLanguage, setActiveRole, toggleOfflineMode, syncPendingQueue,
-    signOutToAuth, toasts, dismissToast, updateState,
+    signOutToAuth, toasts, dismissToast, updateState, workspace, switchWorkspace,
   } = useBusiness();
+  const isMarketplaceWS = workspace === 'marketplace';
+  const cartQtyCount = (state.b2bCart || []).reduce((s, c) => s + (c.qty || 0), 0);
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -91,17 +87,27 @@ export function Layout({ children }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
-  const visibleGroups = useMemo(() => {
-    return NAV_GROUPS.map((g) => ({
-      ...g,
-      items: g.items.filter((it) => {
-        if (it.id === 'dashboard' || it.id === 'settings') return true;
-        if (it.module && !isModuleEnabled(it.module)) return false;
-        // Hide staff module by default for solo unless explicitly enabled
-        return can(it.id, 'view');
-      }),
-    })).filter((g) => g.items.length > 0);
+  const visibleUnified = useMemo(() => {
+    return UNIFIED_NAV.map((grp) => {
+      const routes = grp.routes.filter((r) => {
+        if (r.always) return true;
+        if (r.module && !isModuleEnabled(r.module)) return false;
+        return can(r.id, 'view');
+      });
+      return routes.length ? { ...grp, routes, defaultRoute: routes[0].id } : null;
+    }).filter(Boolean);
   }, [isModuleEnabled, can]);
+
+  const activeUnifiedGroup = useMemo(
+    () => visibleUnified.find((g) => g.routes.some((r) => r.id === activeRoute)) || visibleUnified[0],
+    [visibleUnified, activeRoute]
+  );
+
+  const visibleGroups = useMemo(() => visibleUnified.map((g) => ({
+    id: g.id,
+    labelKey: g.label,
+    items: [{ id: g.defaultRoute, labelKey: g.label, icon: g.icon, unifiedId: g.id, routes: g.routes }],
+  })), [visibleUnified]);
 
   const unreadNotifs = state.notifications.filter((n) => !n.read).length;
 
@@ -147,19 +153,19 @@ export function Layout({ children }) {
   // Mobile bottom navigation adapts to business mode
   const mobileBottomItems = useMemo(() => {
     const mode = state.businessProfile.mode;
-    const base = [{ id: 'dashboard', label: 'Home', icon: LayoutDashboard }];
+    const base = [
+      { id: 'wholesale', label: 'Market', icon: ShoppingBag },
+      { id: 'dashboard', label: 'My Biz', icon: Building2 },
+    ];
     if (mode === 'retail') {
       if (isModuleEnabled('pos') && can('pos')) base.push({ id: 'pos', label: t('new_bill'), icon: Receipt });
       if (isModuleEnabled('inventory') && can('inventory')) base.push({ id: 'inventory', label: t('stock'), icon: Package });
-      if (isModuleEnabled('customers') && can('customers')) base.push({ id: 'customers', label: t('udhari'), icon: Users });
     } else if (mode === 'repair') {
       if (isModuleEnabled('repair_jobs') && can('repair_jobs')) base.push({ id: 'repair_jobs', label: 'Repairs', icon: Wrench });
-      if (isModuleEnabled('spare_parts') && can('spare_parts')) base.push({ id: 'spare_parts', label: 'Parts', icon: Cpu });
-      if (isModuleEnabled('leads') && can('leads')) base.push({ id: 'leads', label: 'Leads', icon: Inbox });
+      base.push({ id: 'orders', label: 'Orders', icon: FileText });
     } else {
-      if (isModuleEnabled('pos') && can('pos')) base.push({ id: 'pos', label: t('new_bill'), icon: Receipt });
       if (isModuleEnabled('repair_jobs') && can('repair_jobs')) base.push({ id: 'repair_jobs', label: 'Repairs', icon: Wrench });
-      if (isModuleEnabled('inventory') && can('inventory')) base.push({ id: 'inventory', label: t('stock'), icon: Package });
+      base.push({ id: 'orders', label: 'Orders', icon: FileText });
     }
     return base.slice(0, 4);
   }, [state.businessProfile.mode, isModuleEnabled, can, t]);
@@ -180,7 +186,8 @@ export function Layout({ children }) {
 
   return (
     <div className="min-h-screen bg-[#F8FAFD] flex">
-      {/* Desktop Sidebar */}
+      {/* Desktop Sidebar (Hidden in Consumer-Style Marketplace Workspace for pure shopping focus!) */}
+      {!isMarketplaceWS && (
       <aside
         className={`hidden lg:flex flex-col border-r border-[#E2E8F0] bg-[#15243B] text-white sticky top-0 h-screen shrink-0 transition-all duration-200 no-print ${
           collapsed ? 'w-[72px]' : 'w-[248px]'
@@ -225,51 +232,37 @@ export function Layout({ children }) {
           </div>
         )}
 
-        <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
-          {visibleGroups.map((group) => (
-            <div key={group.id}>
-              {!collapsed && (
-                <div className="px-2.5 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  {t(group.labelKey)}
-                </div>
-              )}
-              <div className="space-y-0.5">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const active = activeRoute === item.id;
-                  const badgeCount =
-                    item.id === 'leads' ? state.repairLeads.filter((l) => l.status === 'New').length
-                    : item.id === 'acquire' ? (state.c2bRequests || []).filter((r) => r.status === 'Needs Bid' || r.status === 'Offer Accepted').length
-                    : item.id === 'inquiries' ? (state.productInquiries || []).filter((q) => q.status === 'Needs Quote').length
-                    : item.id === 'wholesale' ? (state.wholesaleRfqs || []).filter((r) => r.status === 'Quotes Received').length
-                    : item.id === 'repair_jobs' ? state.repairJobs.filter((j) => j.promisedDate < new Date().toISOString().slice(0, 10) && !['Delivered', 'Cancelled', 'Unrepairable'].includes(j.status)).length
-                    : 0;
-                  const badgeDanger = item.id === 'repair_jobs';
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => navigate(item.id)}
-                      title={collapsed ? t(item.labelKey) : undefined}
-                      className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
-                        active
-                          ? 'bg-[#1458DD] text-white shadow-sm'
-                          : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                      } ${collapsed ? 'justify-center' : ''}`}
-                    >
-                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#FFB800]' : ''}`} />
-                      {!collapsed && <span className="truncate flex-1 text-left">{t(item.labelKey)}</span>}
-                      {!collapsed && badgeCount > 0 && (
-                        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${badgeDanger ? 'bg-[#C93636] text-white' : 'bg-[#FFB800] text-[#172033]'}`}>
-                          {badgeCount}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+        <nav className="flex-1 overflow-y-auto px-2.5 py-4 space-y-1">
+          {visibleUnified.map((group) => {
+            const Icon = group.icon;
+            const active = activeUnifiedGroup?.id === group.id;
+            const badgeCount =
+              group.id === 'marketplace' ? (state.b2bCart || []).reduce((s, c) => s + (c.qty || 0), 0)
+              : group.id === 'orders' ? (state.b2bOrders || []).filter((o) => o.status === 'placed').length + (state.reservations || []).filter((r) => r.status === 'Pending').length
+              : group.id === 'acquire' ? (state.c2bRequests || []).filter((r) => r.status === 'Needs Bid' || r.status === 'Offer Accepted').length
+              : group.id === 'repairs' ? state.repairJobs.filter((j) => j.promisedDate < new Date().toISOString().slice(0, 10) && !['Delivered', 'Cancelled', 'Unrepairable'].includes(j.status)).length
+              : 0;
+            const badgeDanger = group.id === 'repairs';
+            return (
+              <button
+                key={group.id}
+                type="button"
+                onClick={() => navigate(group.defaultRoute)}
+                title={collapsed ? group.label : undefined}
+                className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                  active ? 'bg-[#1458DD] text-white shadow-sm' : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                } ${collapsed ? 'justify-center px-0' : ''}`}
+              >
+                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#FFB800]' : ''}`} />
+                {!collapsed && <span className="truncate flex-1 text-left">{group.label}</span>}
+                {!collapsed && badgeCount > 0 && (
+                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${badgeDanger ? 'bg-[#C93636] text-white' : 'bg-[#FFB800] text-[#172033]'}`}>
+                    {badgeCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </nav>
 
         <div className="border-t border-white/10 p-3">
@@ -289,6 +282,7 @@ export function Layout({ children }) {
           )}
         </div>
       </aside>
+      )}
 
       {/* Mobile Navigation Drawer */}
       {mobileOpen && (
@@ -356,11 +350,48 @@ export function Layout({ children }) {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="lg:hidden shrink-0">
-              <BrandLogo compact />
+            <div className={isMarketplaceWS ? 'shrink-0' : 'lg:hidden shrink-0'}>
+              <button type="button" onClick={() => switchWorkspace('marketplace')} className="focus:outline-none">
+                <span className="hidden sm:inline-flex"><BrandLogo compact={!isMarketplaceWS} /></span>
+                <span className="inline-flex sm:hidden"><BrandLogo compact /></span>
+              </button>
             </div>
 
-            {/* Global Search */}
+            {/* PROMINENT TWO PRIMARY WORKSPACES SWITCHER (Desktop inline; Mobile gets crisp row below header!) */}
+            <div className="hidden sm:inline-flex items-center rounded-xl bg-[#EFF5FF] border border-[#DCE8FF] p-0.5 shrink-0" role="tablist" aria-label="Primary workspace">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isMarketplaceWS}
+                onClick={() => switchWorkspace('marketplace')}
+                className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-extrabold transition whitespace-nowrap ${
+                  isMarketplaceWS ? 'bg-[#1458DD] text-white shadow-sm' : 'text-[#103FA3] hover:bg-white/70'
+                }`}
+              >
+                <ShoppingBag className={`h-3.5 w-3.5 ${isMarketplaceWS ? 'text-[#FFB800]' : ''}`} />
+                <span>Marketplace</span>
+                {cartQtyCount > 0 && (
+                  <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${isMarketplaceWS ? 'bg-[#FFB800] text-[#172033]' : 'bg-[#1458DD] text-white'}`}>
+                    {cartQtyCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!isMarketplaceWS}
+                onClick={() => switchWorkspace('business')}
+                className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-extrabold transition whitespace-nowrap ${
+                  !isMarketplaceWS ? 'bg-[#15243B] text-white shadow-sm' : 'text-[#172033] hover:bg-white/70'
+                }`}
+              >
+                <Building2 className={`h-3.5 w-3.5 ${!isMarketplaceWS ? 'text-[#FFB800]' : ''}`} />
+                <span>My Business</span>
+              </button>
+            </div>
+
+            {/* Global Search (Shown in My Business OS; Marketplace has its own consumer-style hero search!) */}
+            {!isMarketplaceWS && (
             <div className="relative flex-1 max-w-md hidden sm:block">
               <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8]" />
               <input
@@ -391,6 +422,7 @@ export function Layout({ children }) {
                 </div>
               )}
             </div>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -533,6 +565,41 @@ export function Layout({ children }) {
           </div>
         </header>
 
+        {/* Mobile Primary Workspace Switcher (Dedicated clean row — zero header overlap at 360px/390px!) */}
+        <div className="sm:hidden bg-white border-b border-[#E2E8F0] px-3 py-2 no-print">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#EFF5FF] border border-[#DCE8FF] p-0.5" role="tablist" aria-label="Mobile primary workspace">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isMarketplaceWS}
+              onClick={() => switchWorkspace('marketplace')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-[10px] py-2 text-xs font-extrabold transition ${
+                isMarketplaceWS ? 'bg-[#1458DD] text-white shadow-sm' : 'text-[#103FA3]'
+              }`}
+            >
+              <ShoppingBag className={`h-3.5 w-3.5 ${isMarketplaceWS ? 'text-[#FFB800]' : ''}`} />
+              <span>Marketplace</span>
+              {cartQtyCount > 0 && (
+                <span className={`rounded-full px-1.5 text-[10px] font-bold ${isMarketplaceWS ? 'bg-[#FFB800] text-[#172033]' : 'bg-[#1458DD] text-white'}`}>
+                  {cartQtyCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isMarketplaceWS}
+              onClick={() => switchWorkspace('business')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-[10px] py-2 text-xs font-extrabold transition ${
+                !isMarketplaceWS ? 'bg-[#15243B] text-white shadow-sm' : 'text-[#172033]'
+              }`}
+            >
+              <Building2 className={`h-3.5 w-3.5 ${!isMarketplaceWS ? 'text-[#FFB800]' : ''}`} />
+              <span>My Business</span>
+            </button>
+          </div>
+        </div>
+
         {/* Honest Prototype / Offline Banner */}
         {state.isOffline ? (
           <div className="bg-[#FFF3D1] border-b border-[#F6DF98] px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#8A5A00] no-print">
@@ -554,8 +621,28 @@ export function Layout({ children }) {
           </div>
         ) : null}
 
-        {/* Page Content */}
-        <main className="flex-1 p-3.5 sm:p-6 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto animate-fade-in">
+        {/* Page Content + Contextual Sub-Navigation */}
+        <main className={`flex-1 p-3.5 sm:p-6 pb-24 lg:pb-8 w-full mx-auto animate-fade-in ${isMarketplaceWS ? 'max-w-[1440px]' : 'max-w-[1440px]'}`}>
+          {!isMarketplaceWS && activeUnifiedGroup && activeUnifiedGroup.routes.length > 1 && (
+            <div className="mb-4 flex items-center gap-1.5 overflow-x-auto pb-1 no-print" role="tablist" aria-label={`${activeUnifiedGroup.label} sections`}>
+              {activeUnifiedGroup.routes.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeRoute === r.id}
+                  onClick={() => navigate(r.id)}
+                  className={`min-h-[36px] px-3.5 rounded-xl border text-xs font-bold whitespace-nowrap transition-colors ${
+                    activeRoute === r.id
+                      ? 'bg-[#1458DD] text-white border-[#1458DD] shadow-sm'
+                      : 'bg-white text-[#475569] border-[#E2E8F0] hover:border-[#1458DD]'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          )}
           {children}
           <footer className="mt-8 pt-4 border-t border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-[#64748B] no-print">
             <span>Cellio Business · Independent Prototype · {t('offline_sync_notice')}</span>

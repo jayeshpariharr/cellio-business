@@ -9,7 +9,9 @@ import { PurchasesSuppliers } from './pages/PurchasesSuppliers';
 import { RepickExchange } from './pages/RepickExchange';
 import { AcquireDevices } from './pages/AcquireDevices';
 import { CustomerInquiries } from './pages/CustomerInquiries';
-import { WholesaleRFQ } from './pages/WholesaleRFQ';
+import { WholesaleMarketplace } from './pages/WholesaleMarketplace';
+import { WholesaleSellerStudio } from './pages/WholesaleSellerStudio';
+import { OrdersHub } from './pages/OrdersHub';
 import { SpareParts } from './pages/SpareParts';
 import { RepairJobs } from './pages/RepairJobs';
 import { ToolsOutsourced } from './pages/ToolsOutsourced';
@@ -34,7 +36,9 @@ const ROUTE_MAP = {
   repick: RepickExchange,
   acquire: AcquireDevices,
   inquiries: CustomerInquiries,
-  wholesale: WholesaleRFQ,
+  wholesale: WholesaleMarketplace,
+  wholesale_sell: WholesaleSellerStudio,
+  orders: OrdersHub,
   spare_parts: SpareParts,
   repair_jobs: RepairJobs,
   tools: ToolsOutsourced,
@@ -59,9 +63,9 @@ export default function App() {
   }
 
   const Page = ROUTE_MAP[activeRoute] || Dashboard;
-  const alwaysOpen = activeRoute === 'dashboard' || activeRoute === 'settings';
+  const alwaysOpen = activeRoute === 'dashboard' || activeRoute === 'settings' || activeRoute === 'orders' || activeRoute === 'wholesale_sell';
   const moduleDisabled = !alwaysOpen && !isModuleEnabled(activeRoute);
-  const restricted = !alwaysOpen && !can(activeRoute, 'view');
+  const restricted = !alwaysOpen && !can(activeRoute === 'wholesale_sell' ? 'wholesale' : activeRoute, 'view');
 
   return (
     <Layout>

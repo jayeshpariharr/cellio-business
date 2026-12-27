@@ -17,7 +17,7 @@ const todayStr = () => new Date().toISOString().slice(0, 10);
 export function RepairJobs() {
   const {
     state, updateState, consumePartOnJob, reservePartOnJob, invoiceRepairJob,
-    can, canViewMargins, canViewPurchasePrice, routeIntent, clearRouteIntent, toast, genId, nowDate, nowStamp,
+    can, canViewMargins, canViewPurchasePrice, routeIntent, clearRouteIntent, navigate, toast, genId, nowDate, nowStamp,
   } = useBusiness();
 
   const [view, setView] = useState('kanban'); // kanban | table | warranties
@@ -480,7 +480,44 @@ export function RepairJobs() {
                   </select>
                   <Button variant="secondary" size="sm" onClick={() => reservePartOnJob(selectedJob.id, selectedPartId, 1)}>Reserve Only</Button>
                   <Button size="sm" onClick={() => consumePartOnJob(selectedJob.id, selectedPartId, 1)}>Consume &amp; Deduct Stock</Button>
+                  <Button variant="soft" size="sm" onClick={() => navigate('wholesale', {
+                    variantId: selectedJob.variantId || '',
+                    compat: `${selectedJob.brand} ${selectedJob.model}`,
+                    linkedRepairJobId: selectedJob.id,
+                  })}>
+                    Find Compatible Part
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => navigate('wholesale', {
+                    openServices: true,
+                    linkedRepairJobId: selectedJob.id,
+                    deviceLabel: `${selectedJob.brand} ${selectedJob.model}${selectedJob.variantCode ? ` (${selectedJob.variantCode})` : ''} — Masked Ref #${selectedJob.id}`,
+                  })}>
+                    Outsource Service
+                  </Button>
                 </div>
+
+                {(() => {
+                  const linkedPOs = (state.b2bOrders || []).filter((o) => o.linkedRepairJobId === selectedJob.id);
+                  const linkedSvcs = (state.serviceOrders || []).filter((s) => s.linkedRepairJobId === selectedJob.id);
+                  if (!linkedPOs.length && !linkedSvcs.length) return null;
+                  return (
+                    <div className="rounded-xl border border-[#DCE8FF] bg-[#F8FAFD] p-3 space-y-1.5 text-[11px]">
+                      <div className="font-extrabold text-[#103FA3]">Linked Marketplace Procurement &amp; Outsourced Services</div>
+                      {linkedPOs.map((po) => (
+                        <div key={po.id} className="flex flex-wrap items-center justify-between gap-2">
+                          <span>Part Order <strong>{po.id}</strong> — {po.items.map((it) => `${it.qty}× ${it.title}`).join(', ')}</span>
+                          <Badge tone={po.grnReceived ? 'green' : 'amber'}>{po.grnReceived ? 'GRN Received' : po.status}</Badge>
+                        </div>
+                      ))}
+                      {linkedSvcs.map((sv) => (
+                        <div key={sv.id} className="flex flex-wrap items-center justify-between gap-2">
+                          <span>Outsourced Service <strong>{sv.id}</strong> — {sv.serviceTitle} ({formatINR(sv.quoteAmount || 0)})</span>
+                          <Badge tone={sv.invoiced ? 'green' : 'blue'}>{sv.status.replace(/_/g, ' ')}</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
 
                 <div className="rounded-xl border border-[#E2E8F0] overflow-hidden">
                   <table className="w-full text-xs">

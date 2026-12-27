@@ -10,6 +10,12 @@ import {
   CONSUMER_DEMO_STORAGE_KEY,
 } from '../constants/config';
 import { TRANSLATIONS } from '../i18n/translations';
+import { validateSlabs, validateOrderQty, calculateLinePricing, groupCartBySupplier, canTransitionB2BOrder, computePoolAllocation } from '../utils/pricing';
+import { enforceSupplierEvidenceStatus } from '../utils/compatibility';
+import {
+  DEVICE_BRANDS, DEVICE_MODELS, DEVICE_VARIANTS, CANONICAL_PARTS,
+  PART_COMPATIBILITIES, B2B_SERVICES_SEED, SUPPLIER_STOREFRONTS,
+} from '../data/canonicalCatalog';
 
 const BusinessContext = createContext(null);
 
@@ -38,7 +44,25 @@ export function BusinessProvider({ children }) {
       const raw = localStorage.getItem(BUSINESS_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.version === 2) return parsed;
+        if (parsed && parsed.version === 2) {
+          // Ensure canonical catalogue & B2B service fields exist on older v2 caches
+          const seed = createSeedState(parsed.businessProfile?.mode || 'both');
+          return {
+            ...parsed,
+            deviceBrands: parsed.deviceBrands?.length ? parsed.deviceBrands : [...DEVICE_BRANDS],
+            deviceModels: parsed.deviceModels?.length ? parsed.deviceModels : [...DEVICE_MODELS],
+            deviceVariants: parsed.deviceVariants?.length ? parsed.deviceVariants : [...DEVICE_VARIANTS],
+            canonicalParts: parsed.canonicalParts?.length ? parsed.canonicalParts : [...CANONICAL_PARTS],
+            partCompatibilities: parsed.partCompatibilities?.length ? parsed.partCompatibilities : [...PART_COMPATIBILITIES],
+            b2bServices: parsed.b2bServices?.length ? parsed.b2bServices : [...B2B_SERVICES_SEED],
+            supplierStorefronts: parsed.supplierStorefronts?.length ? parsed.supplierStorefronts : [...SUPPLIER_STOREFRONTS],
+            serviceOrders: Array.isArray(parsed.serviceOrders) ? parsed.serviceOrders : seed.serviceOrders,
+            partRequests: Array.isArray(parsed.partRequests) ? parsed.partRequests : seed.partRequests,
+            wholesaleCatalog: (parsed.wholesaleCatalog || []).some((w) => w.canonicalPartId)
+              ? parsed.wholesaleCatalog
+              : seed.wholesaleCatalog,
+          };
+        }
       }
     } catch {
       // ignore corrupted storage
@@ -1021,6 +1045,521 @@ export function BusinessProvider({ children }) {
     toast('Purchase Order issued & supplier ledger updated.', 'success');
   }, [toast]);
 
+  // ========== B2B MARKETPLACE CART, DIRECT ORDERS, SELLER STUDIO & LIFECYCLE ==========
+  const addToB2BCart = useCallback((listingId, qty, linkedRepairJobId = '') => {
+    const cur = stateRef.current;
+    const listing = (cur.wholesaleCatalog || []).find((w) => w.id === listingId && w.published !== false);
+    if (!listing) { toast('Wholesale listing unavailable.', 'error'); return false; }
+    const check = validateOrderQty(listing, qty);
+    if (!check.valid) { toast(check.error, 'error'); return false; }
+    setState((prev) => {
+      const cart = Array.isArray(prev.b2bCart) ? prev.b2bCart : [];
+      const existing = cart.find((c) => c.listingId === listingId);
+      const nextCart = existing
+        ? cart.map((c) => (c.listingId === listingId ? { ...c, qty: check.qty, linkedRepairJobId: linkedRepairJobId || c.linkedRepairJobId } : c))
+        : [{ listingId, supplierId: listing.supplierId, supplierName: listing.supplierName, supplierCity: listing.supplierCity || 'Vapi', qty: check.qty, linkedRepairJobId: linkedRepairJobId || '' }, ...cart];
+      return { ...prev, b2bCart: nextCart };
+    });
+    toast(`Added ${check.qty}× ${listing.title} to B2B Cart.`, 'success');
+    return true;
+  }, [toast]);
+
+  const removeFromB2BCart = useCallback((listingId) => {
+    setState((prev) => ({ ...prev, b2bCart: (prev.b2bCart || []).filter((c) => c.listingId !== listingId) }));
+  }, []);
+
+  const toggleSaveWholesale = useCallback((listingId) => {
+    setState((prev) => {
+      const cur = prev.savedWholesaleIds || [];
+      const next = cur.includes(listingId) ? cur.filter((x) => x !== listingId) : [listingId, ...cur];
+      return { ...prev, savedWholesaleIds: next };
+    });
+  }, []);
+
+  const toggleSaveSupplier = useCallback((supplierId) => {
+    setState((prev) => {
+      const cur = prev.savedSupplierIds || [];
+      const next = cur.includes(supplierId) ? cur.filter((x) => x !== supplierId) : [supplierId, ...cur];
+      return { ...prev, savedSupplierIds: next };
+    });
+  }, []);
+
+  const checkoutB2BCart = useCallback(() => {
+    const cur = stateRef.current;
+    const enriched = (cur.b2bCart || []).map((c) => {
+      const listing = (cur.wholesaleCatalog || []).find((w) => w.id === c.listingId);
+      return listing ? { ...c, listing } : null;
+    }).filter(Boolean);
+    if (!enriched.length) { toast('Your B2B cart is empty.', 'warning'); return []; }
+    for (const item of enriched) {
+      const v = validateOrderQty(item.listing, item.qty);
+      if (!v.valid) { toast(`${item.listing.title}: ${v.error}`, 'error'); return []; }
+    }
+    const groups = groupCartBySupplier(enriched);
+    const createdIds = [];
+    setState((prev) => {
+      let idCounters = { ...prev.idCounters };
+      const newOrders = [];
+      for (const grp of groups) {
+        const existingMax = (prev.b2bOrders || []).reduce((mx, o) => {
+          const m = String(o.id || '').match(/(\d+)$/);
+          const n = m ? parseInt(m[1], 10) : NaN;
+          return Number.isFinite(n) && n > mx ? n : mx;
+        }, idCounters.PO || 800);
+        const nextNum = existingMax + 1;
+        idCounters = { ...idCounters, PO: nextNum };
+        const oid = `B2B-${nextNum}`;
+        createdIds.push(oid);
+        const linkedJob = grp.items.find((i) => i.linkedRepairJobId)?.linkedRepairJobId || '';
+        newOrders.push({
+          id: oid, date: nowDate(), direction: 'purchase',
+          buyerName: prev.businessProfile.name, supplierId: grp.supplierId, supplierName: grp.supplierName, supplierCity: grp.supplierCity,
+          items: grp.items.map((i) => ({
+            listingId: i.listingId, title: i.listing.title, category: i.listing.category, qty: i.qty,
+            unitPrice: i.calc.unitPrice, subtotal: i.calc.subtotal, taxAmount: i.calc.taxAmount, total: i.calc.total,
+            gstRate: i.calc.gstRate, taxInclusive: i.calc.taxInclusive, compatibility: i.listing.compatibility || [],
+          })),
+          subtotal: grp.subtotal, taxAmount: grp.taxAmount, grandTotal: grp.grandTotal,
+          status: 'placed', grnReceived: false, invoiced: false, paidAmount: 0, linkedRepairJobId: linkedJob,
+          history: [{ at: nowStamp(), status: 'placed', note: 'Order request submitted (no accounting liability created yet).' }],
+        });
+      }
+      return {
+        ...prev, idCounters,
+        b2bOrders: [...newOrders, ...(prev.b2bOrders || [])],
+        b2bCart: [],
+        syncQueueCount: queueDelta(prev),
+        auditLog: logAudit(prev, `Placed ${newOrders.length} B2B order request(s): ${createdIds.join(', ')}`),
+      };
+    });
+    toast(`Submitted ${createdIds.length} supplier order request(s): ${createdIds.join(', ')}.`, 'success');
+    return createdIds;
+  }, [toast]);
+
+  const placeDirectB2BOrder = useCallback((listingId, qty, linkedRepairJobId = '') => {
+    const cur = stateRef.current;
+    const listing = (cur.wholesaleCatalog || []).find((w) => w.id === listingId && w.published !== false);
+    if (!listing) { toast('Listing not found.', 'error'); return ''; }
+    const check = validateOrderQty(listing, qty);
+    if (!check.valid) { toast(check.error, 'error'); return ''; }
+    const calc = calculateLinePricing(listing, check.qty);
+    let createdId = '';
+    setState((prev) => {
+      const existingMax = (prev.b2bOrders || []).reduce((mx, o) => {
+        const m = String(o.id || '').match(/(\d+)$/);
+        const n = m ? parseInt(m[1], 10) : NaN;
+        return Number.isFinite(n) && n > mx ? n : mx;
+      }, prev.idCounters?.PO || 800);
+      const nextNum = existingMax + 1;
+      const idCounters = { ...prev.idCounters, PO: nextNum };
+      createdId = `B2B-${nextNum}`;
+      const ord = {
+        id: createdId, date: nowDate(), direction: 'purchase',
+        buyerName: prev.businessProfile.name, supplierId: listing.supplierId, supplierName: listing.supplierName, supplierCity: listing.supplierCity || 'Vapi',
+        items: [{ listingId, title: listing.title, category: listing.category, qty: check.qty, unitPrice: calc.unitPrice, subtotal: calc.subtotal, taxAmount: calc.taxAmount, total: calc.total, gstRate: calc.gstRate, taxInclusive: calc.taxInclusive, compatibility: listing.compatibility || [] }],
+        subtotal: calc.subtotal, taxAmount: calc.taxAmount, grandTotal: calc.total,
+        status: 'placed', grnReceived: false, invoiced: false, paidAmount: 0, linkedRepairJobId: linkedRepairJobId || '',
+        history: [{ at: nowStamp(), status: 'placed', note: `Direct order snapshot locked at ₹${calc.unitPrice}/unit (MOQ ${listing.moq}).` }],
+      };
+      return {
+        ...prev, idCounters,
+        b2bOrders: [ord, ...(prev.b2bOrders || [])],
+        syncQueueCount: queueDelta(prev),
+        auditLog: logAudit(prev, `Direct B2B order ${createdId}: ${check.qty}× ${listing.title}`),
+      };
+    });
+    toast(`Order request ${createdId} submitted (awaiting supplier confirmation).`, 'success');
+    return createdId;
+  }, [toast]);
+
+  const transitionB2BOrder = useCallback((orderId, nextStatus, note = '') => {
+    let err = '';
+    setState((prev) => {
+      const ord = (prev.b2bOrders || []).find((o) => o.id === orderId);
+      if (!ord) { err = 'Order not found.'; return prev; }
+      if (!canTransitionB2BOrder(ord.status, nextStatus)) { err = `Cannot move ${ord.id} from ${ord.status} → ${nextStatus}.`; return prev; }
+      let nextCatalog = prev.wholesaleCatalog || [];
+      if (nextStatus === 'confirmed' && ord.direction === 'sale') {
+        for (const it of ord.items) {
+          nextCatalog = nextCatalog.map((w) => (w.id === it.listingId ? { ...w, publishedQty: Math.max(0, (w.publishedQty || 0) - it.qty), totalStock: Math.max(0, (w.totalStock || 0) - it.qty) } : w));
+        }
+      }
+      return {
+        ...prev,
+        wholesaleCatalog: nextCatalog,
+        b2bOrders: prev.b2bOrders.map((o) => (o.id === orderId ? {
+          ...o, status: nextStatus,
+          history: [...(o.history || []), { at: nowStamp(), status: nextStatus, note: note || `Order moved to ${nextStatus}.` }],
+        } : o)),
+        syncQueueCount: queueDelta(prev),
+        auditLog: logAudit(prev, `B2B Order ${orderId} → ${nextStatus}`),
+      };
+    });
+    if (err) { toast(err, 'error'); return false; }
+    toast(`Order ${orderId} updated to ${nextStatus}.`, 'success');
+    return true;
+  }, [toast]);
+
+  const receiveB2BOrderGRN = useCallback((orderId) => {
+    let err = '';
+    setState((prev) => {
+      const ord = (prev.b2bOrders || []).find((o) => o.id === orderId);
+      if (!ord) { err = 'Order not found.'; return prev; }
+      if (ord.grnReceived) { err = `GRN already recorded for ${orderId} (duplicate stock blocked).`; return prev; }
+      if (ord.status !== 'dispatched' && ord.status !== 'confirmed') { err = 'Order must be confirmed/dispatched before Goods Receipt.'; return prev; }
+      let nextSpareParts = [...(prev.spareParts || [])];
+      let nextProducts = [...(prev.products || [])];
+      let nextJobs = [...(prev.repairJobs || [])];
+      let nextCatalog = [...(prev.wholesaleCatalog || [])];
+      const nextMovements = [...(prev.stockMovements || [])];
+      for (const it of ord.items) {
+        const isPart = /display|battery|charging|board|camera|speaker|flex|ic/i.test(`${it.category || ''} ${it.title}`);
+        if (isPart) {
+          const existingSp = nextSpareParts.find((sp) => sp.name.toLowerCase() === it.title.toLowerCase());
+          if (existingSp) {
+            nextSpareParts = nextSpareParts.map((sp) => (sp.id === existingSp.id ? { ...sp, qty: (sp.qty || 0) + it.qty, purchaseCost: it.unitPrice } : sp));
+          } else {
+            nextSpareParts.unshift({
+              id: `sp-grn-${Date.now().toString(36).slice(-4)}`, sku: `GRN-${ord.id}`, name: it.title, category: it.category || 'Display',
+              compatible: it.compatibility || [], quality: 'Compatible replacement', qty: it.qty, reservedQty: 0,
+              reorderLevel: 2, purchaseCost: it.unitPrice, installPrice: Math.round(it.unitPrice * 1.45),
+              warranty: '90 days testing', supplierId: ord.supplierId, location: 'GRN Intake Shelf',
+            });
+          }
+          if (ord.linkedRepairJobId) {
+            nextJobs = nextJobs.map((j) => (j.id === ord.linkedRepairJobId ? {
+              ...j,
+              timeline: [...j.timeline, { at: nowStamp(), text: `GRN ${ord.id}: received ${it.qty}× ${it.title} for this repair.` }],
+            } : j));
+          }
+        } else {
+          const existingProd = nextProducts.find((p) => `${p.brand} ${p.model}`.toLowerCase() === it.title.toLowerCase() || p.model.toLowerCase() === it.title.toLowerCase());
+          if (existingProd && existingProd.variants[0]) {
+            nextProducts = nextProducts.map((p) => (p.id === existingProd.id ? {
+              ...p,
+              variants: p.variants.map((v, i) => (i === 0 ? { ...v, qty: (v.qty || 0) + it.qty, purchasePrice: it.unitPrice } : v)),
+            } : p));
+          } else {
+            nextProducts.unshift({
+              id: `p-grn-${Date.now().toString(36).slice(-4)}`,
+              category: it.category || 'Electronics Accessory', brand: it.title.split(' ')[0] || 'Generic', model: it.title,
+              trackingType: 'none', branchId: prev.branches[0]?.id || 'b1',
+              variants: [{ id: `v-grn-${Date.now().toString(36).slice(-4)}`, label: 'Wholesale Lot', sku: `GRN-${ord.id}`, barcode: '', qty: it.qty, reorderLevel: 5, purchasePrice: it.unitPrice, sellingPrice: Math.round(it.unitPrice * 1.35), mrp: Math.round(it.unitPrice * 1.8), gstRate: it.gstRate || 18, published: false, publicQty: 0, publicPrice: Math.round(it.unitPrice * 1.35), units: [] }],
+            });
+          }
+        }
+        nextMovements.unshift({ id: `SM-${Date.now().toString(36).slice(-4)}`, date: nowDate(), type: 'GRN Receipt', item: it.title, qty: it.qty, ref: ord.id });
+        if (ord.direction === 'purchase') {
+          nextCatalog = nextCatalog.map((w) => (w.id === it.listingId ? { ...w, publishedQty: Math.max(0, (w.publishedQty || 0) - it.qty), totalStock: Math.max(0, (w.totalStock || 0) - it.qty) } : w));
+        }
+      }
+      return {
+        ...prev,
+        spareParts: nextSpareParts, products: nextProducts, repairJobs: nextJobs, wholesaleCatalog: nextCatalog, stockMovements: nextMovements,
+        b2bOrders: prev.b2bOrders.map((o) => (o.id === orderId ? {
+          ...o, status: 'received', grnReceived: true,
+          history: [...(o.history || []), { at: nowStamp(), status: 'received', note: 'GRN verified — inventory incremented exactly once. (Not marked paid yet.)' }],
+        } : o)),
+        syncQueueCount: queueDelta(prev),
+        auditLog: logAudit(prev, `GRN received for ${orderId} — stock updated once`),
+      };
+    });
+    if (err) { toast(err, 'error'); return false; }
+    toast(`GRN recorded for ${orderId}! Stock updated once (payment remains separate).`, 'success');
+    return true;
+  }, [toast]);
+
+  const recordB2BOrderInvoice = useCallback((orderId) => {
+    setState((prev) => {
+      const ord = (prev.b2bOrders || []).find((o) => o.id === orderId);
+      if (!ord || ord.invoiced) return prev;
+      return {
+        ...prev,
+        b2bOrders: prev.b2bOrders.map((o) => (o.id === orderId ? {
+          ...o, invoiced: true,
+          history: [...(o.history || []), { at: nowStamp(), status: o.status, note: `Invoice booked (₹${o.grandTotal.toLocaleString('en-IN')} payable/receivable).` }],
+        } : o)),
+        auditLog: logAudit(prev, `Booked invoice for ${orderId}`),
+      };
+    });
+    toast(`Invoice booked for ${orderId}.`, 'success');
+  }, [toast]);
+
+  const recordB2BOrderPayment = useCallback((orderId, amount, mode = 'Bank Transfer') => {
+    const amt = Number(amount) || 0;
+    if (amt <= 0) return;
+    setState((prev) => {
+      const ord = (prev.b2bOrders || []).find((o) => o.id === orderId);
+      if (!ord) return prev;
+      const capped = Math.min(amt, Math.max(0, ord.grandTotal - (ord.paidAmount || 0)));
+      if (capped <= 0) return prev;
+      return {
+        ...prev,
+        b2bOrders: prev.b2bOrders.map((o) => (o.id === orderId ? {
+          ...o, paidAmount: (o.paidAmount || 0) + capped,
+          history: [...(o.history || []), { at: nowStamp(), status: o.status, note: `Payment ₹${capped.toLocaleString('en-IN')} via ${mode} (no inventory change).` }],
+        } : o)),
+        financeEntries: [{ id: `FIN-${Date.now().toString(36).slice(-5)}`, date: nowDate(), type: ord.direction === 'sale' ? 'Income' : 'Expense', category: ord.direction === 'sale' ? 'Wholesale Sale Payment' : 'Wholesale Supplier Payment', mode, amount: capped, branchId: prev.branches[0]?.id || 'b1', ref: ord.id, note: `${ord.direction === 'sale' ? ord.buyerName : ord.supplierName}` }, ...prev.financeEntries],
+        auditLog: logAudit(prev, `Recorded ₹${capped} payment on ${orderId} via ${mode}`),
+      };
+    });
+    toast(`Payment recorded for ${orderId} (cashbook updated; inventory untouched).`, 'success');
+  }, [toast]);
+
+  const saveWholesaleListing = useCallback((data) => {
+    const slabCheck = validateSlabs(data.slabs);
+    if (!slabCheck.valid) { toast(slabCheck.error, 'error'); return false; }
+    const pool = computePoolAllocation({ totalStock: data.totalStock, reservedOffline: data.offlineReserved, wholesaleQty: data.publishedQty });
+    if (!pool.valid) { toast(`Allocated stock (${Number(data.offlineReserved) + Number(data.publishedQty)}) exceeds total stock (${data.totalStock}).`, 'error'); return false; }
+    setState((prev) => {
+      const existing = data.id && (prev.wholesaleCatalog || []).find((w) => w.id === data.id);
+      let canonicalParts = [...(prev.canonicalParts || [])];
+      let partCompatibilities = [...(prev.partCompatibilities || [])];
+
+      // Attach to existing canonical part OR create a clean canonical entry without duplicating
+      let canonicalPartId = data.canonicalPartId || existing?.canonicalPartId || '';
+      if (!canonicalPartId) {
+        canonicalPartId = `cp-custom-${Date.now().toString(36)}`;
+        canonicalParts.unshift({
+          id: canonicalPartId,
+          pillar: data.pillar || 'accessories',
+          subCategory: data.subCategory || data.category || 'Accessories',
+          componentType: data.componentType || 'general_part',
+          mpn: data.mpn || `CUSTOM-${Date.now().toString(36).slice(-5).toUpperCase()}`,
+          name: data.title.trim(),
+          aliases: [],
+          revision: 'Merchant Entry',
+          specs: { summary: data.spec || '' },
+        });
+      }
+
+      // Governance rule: supplier-submitted compatibility mappings NEVER auto-promote to Cellio verified!
+      const selectedVariantIds = Array.isArray(data.compatibleVariantIds) ? data.compatibleVariantIds : [];
+      if (selectedVariantIds.length) {
+        const safeStatus = enforceSupplierEvidenceStatus(data.evidenceNote ? 'supplier_declared' : 'unverified');
+        for (const vid of selectedVariantIds) {
+          const already = partCompatibilities.find((pc) => pc.partId === canonicalPartId && pc.deviceVariantId === vid);
+          if (!already) {
+            partCompatibilities.unshift({
+              id: `pc-sup-${Date.now().toString(36)}-${vid.slice(-4)}`,
+              partId: canonicalPartId,
+              deviceVariantId: vid,
+              status: safeStatus,
+              compatibilityType: 'Supplier Mapped',
+              evidenceSource: data.evidenceNote || `${prev.businessProfile.name} declaration (pending verification)`,
+              verifiedAt: '',
+              reviewer: 'Pending Admin Review',
+              limitations: data.compatibilityLimitations || 'Verify exact variant/revision before installation.',
+              history: [{ at: nowDate(), note: `Mapped by supplier (${safeStatus} — NOT auto-verified).` }],
+            });
+          }
+        }
+      }
+
+      const compatNames = selectedVariantIds.length
+        ? selectedVariantIds.map((vid) => (prev.deviceVariants || []).find((v) => v.id === vid)?.modelNumber || vid)
+        : (Array.isArray(data.compatibility) ? data.compatibility : String(data.compatibility || '').split(',').map((s) => s.trim()).filter(Boolean));
+
+      const entry = {
+        id: existing ? existing.id : `ws-${Date.now().toString(36)}`,
+        canonicalPartId,
+        mpn: data.mpn || existing?.mpn || '',
+        merchantSku: data.merchantSku || existing?.merchantSku || `SKU-${Date.now().toString(36).slice(-5).toUpperCase()}`,
+        pillar: data.pillar || existing?.pillar || 'accessories',
+        subCategory: data.subCategory || existing?.subCategory || data.category || 'Accessories',
+        componentType: data.componentType || existing?.componentType || 'general',
+        condition: data.condition || existing?.condition || 'New',
+        supplierId: 'self',
+        supplierName: prev.businessProfile.name,
+        supplierCity: prev.businessProfile.serviceArea || 'Vapi',
+        category: data.category || data.subCategory || 'Accessories',
+        title: data.title.trim(),
+        spec: data.spec || '',
+        compatibility: compatNames,
+        qualityGrade: data.qualityGrade || 'Compatible replacement',
+        img: data.img || '',
+        totalStock: Number(data.totalStock) || 0,
+        publishedQty: Number(data.publishedQty) || 0,
+        offlineReserved: Number(data.offlineReserved) || 0,
+        moq: Math.max(1, Number(data.moq) || 1),
+        qtyIncrement: Math.max(1, Number(data.qtyIncrement) || 1),
+        packSize: data.packSize || 'Standard pack',
+        uom: data.uom || 'unit',
+        baseUnitPrice: Number(data.baseUnitPrice) || slabCheck.slabs[0].unitPrice,
+        unitPrice: slabCheck.slabs[0].unitPrice,
+        mrp: Number(data.mrp) || slabCheck.slabs[0].unitPrice,
+        gstRate: Number(data.gstRate) || 18,
+        taxInclusive: Boolean(data.taxInclusive),
+        slabs: slabCheck.slabs,
+        deliveryCoverage: data.deliveryCoverage || prev.businessProfile.serviceArea || 'Vapi',
+        leadTime: data.leadTime || '24 hrs',
+        warranty: data.warranty || 'Confirm terms',
+        replacementTerms: data.replacementTerms || 'Inspect on delivery',
+        creditAvailable: data.creditAvailable || 'Prepaid / Agreed terms',
+        verified: prev.verificationTier !== 'unverified',
+        published: data.published !== false,
+        sellerOwned: true,
+        isDemoData: false,
+      };
+      return {
+        ...prev,
+        canonicalParts,
+        partCompatibilities,
+        wholesaleCatalog: existing ? prev.wholesaleCatalog.map((w) => (w.id === existing.id ? entry : w)) : [entry, ...(prev.wholesaleCatalog || [])],
+        auditLog: logAudit(prev, `${existing ? 'Updated' : 'Published'} wholesale listing: ${entry.title} (${entry.publishedQty}/${entry.totalStock} published, ${selectedVariantIds.length} compat mapping(s))`),
+      };
+    });
+    toast(`Wholesale listing "${data.title}" saved & live inside Marketplace!`, 'success');
+    return true;
+  }, [toast]);
+
+  const bulkImportWholesaleListings = useCallback((parsedRows = []) => {
+    const validRows = parsedRows.filter((r) => r.valid);
+    if (!validRows.length) { toast('No valid rows to import.', 'error'); return 0; }
+    setState((prev) => {
+      const catalog = [...(prev.wholesaleCatalog || [])];
+      const canonicalParts = [...(prev.canonicalParts || [])];
+      const partCompatibilities = [...(prev.partCompatibilities || [])];
+      for (const row of validRows) {
+        const d = row.data;
+        let cp = canonicalParts.find((p) => d.mpn && p.mpn.toLowerCase() === d.mpn.toLowerCase());
+        if (!cp) {
+          cp = {
+            id: `cp-imp-${Date.now().toString(36)}-${row.rowNum}`,
+            pillar: d.pillar, subCategory: d.subCategory, componentType: 'imported_item',
+            mpn: d.mpn || d.merchantSku, name: d.title, aliases: [], revision: 'CSV Import', specs: {},
+          };
+          canonicalParts.unshift(cp);
+        }
+        for (const vid of d.matchedVariantIds || []) {
+          if (!partCompatibilities.some((pc) => pc.partId === cp.id && pc.deviceVariantId === vid)) {
+            partCompatibilities.unshift({
+              id: `pc-imp-${Date.now().toString(36)}-${row.rowNum}-${vid.slice(-3)}`,
+              partId: cp.id, deviceVariantId: vid,
+              status: enforceSupplierEvidenceStatus(row.compatibilityStatus),
+              compatibilityType: 'CSV Import Declared',
+              evidenceSource: d.compatibilityEvidenceNote || 'CSV import without evidence — pending verification',
+              verifiedAt: '', reviewer: 'Pending Admin Review',
+              limitations: 'Imported compatibility requires verification.', history: [],
+            });
+          }
+        }
+        catalog.unshift({
+          id: `ws-imp-${Date.now().toString(36)}-${row.rowNum}`,
+          canonicalPartId: cp.id, mpn: d.mpn, merchantSku: d.merchantSku,
+          pillar: d.pillar, subCategory: d.subCategory, category: d.category,
+          condition: d.condition, qualityGrade: d.qualityGrade,
+          supplierId: 'self', supplierName: prev.businessProfile.name, supplierCity: prev.businessProfile.serviceArea || 'Vapi',
+          title: d.title, spec: `Imported SKU ${d.merchantSku}`, compatibility: (d.matchedVariantIds || []).map((vid) => (prev.deviceVariants || []).find((v) => v.id === vid)?.modelNumber || vid),
+          img: '', totalStock: d.totalStock, publishedQty: d.publishedQty, offlineReserved: d.offlineReserved,
+          moq: d.moq, qtyIncrement: 1, packSize: 'Per CSV', uom: 'unit',
+          baseUnitPrice: d.unitPrice, unitPrice: d.unitPrice, mrp: d.unitPrice, gstRate: d.gstRate, taxInclusive: false,
+          slabs: [{ minQty: d.moq, maxQty: null, unitPrice: d.unitPrice }],
+          deliveryCoverage: prev.businessProfile.serviceArea || 'Vapi', leadTime: '24 hrs',
+          warranty: d.warranty, replacementTerms: 'Confirm terms', creditAvailable: 'Prepaid',
+          verified: false, published: Boolean(row.autoPublish), sellerOwned: true, isDemoData: false,
+        });
+      }
+      return {
+        ...prev, wholesaleCatalog: catalog, canonicalParts, partCompatibilities,
+        auditLog: logAudit(prev, `Bulk CSV imported ${validRows.length} wholesale listing(s) (${validRows.filter((r) => r.autoPublish).length} published, ${validRows.filter((r) => !r.autoPublish).length} draft)`),
+      };
+    });
+    toast(`Imported ${validRows.length} valid row(s). Rows without evidence remain Draft.`, 'success');
+    return validRows.length;
+  }, [toast]);
+
+  const requestPart = useCallback(({ variantLabel, partCategory, notes, linkedRepairJobId = '' }) => {
+    if (!variantLabel || !partCategory) { toast('Select a device variant and part category.', 'error'); return ''; }
+    let createdId = '';
+    setState((prev) => {
+      createdId = `PRQ-${200 + (prev.partRequests?.length || 0) + 1}`;
+      return {
+        ...prev,
+        partRequests: [{ id: createdId, date: nowDate(), variantLabel, partCategory, notes: notes || '', linkedRepairJobId, status: 'Open' }, ...(prev.partRequests || [])],
+        auditLog: logAudit(prev, `Raised missing/unavailable part request ${createdId} for ${variantLabel} (${partCategory})`),
+      };
+    });
+    toast(`Part request ${createdId} recorded for sourcing.`, 'success');
+    return createdId;
+  }, [toast]);
+
+  const createServiceOrder = useCallback(({ serviceId, linkedRepairJobId = '', deviceLabel, issueSummary }) => {
+    const svc = (stateRef.current.b2bServices || []).find((s) => s.id === serviceId);
+    if (!svc) { toast('Service not found.', 'error'); return ''; }
+    let createdId = '';
+    setState((prev) => {
+      createdId = `SRV-${900 + (prev.serviceOrders?.length || 0) + 1}`;
+      const ord = {
+        id: createdId, date: nowDate(), serviceId: svc.id, serviceTitle: svc.title,
+        providerId: svc.providerId, providerName: svc.providerName, category: svc.category,
+        linkedRepairJobId, deviceLabel: deviceLabel || 'Masked Device Ref',
+        issueSummary: issueSummary || 'Requested inspection & quotation.', status: 'requested',
+        quoteAmount: svc.startingPrice || 0, turnaround: svc.turnaround, invoiced: false, paidAmount: 0,
+        history: [{ at: nowStamp(), status: 'requested', note: 'Service quotation requested (customer phone/personal info stays masked).' }],
+      };
+      const repairJobs = linkedRepairJobId
+        ? prev.repairJobs.map((j) => (j.id === linkedRepairJobId ? { ...j, timeline: [...j.timeline, { at: nowStamp(), text: `Outsourced service requested (${createdId}: ${svc.title}).` }] } : j))
+        : prev.repairJobs;
+      return {
+        ...prev,
+        repairJobs,
+        serviceOrders: [ord, ...(prev.serviceOrders || [])],
+        auditLog: logAudit(prev, `Requested B2B service ${createdId} (${svc.title})`),
+      };
+    });
+    toast(`Service request ${createdId} created (view in Orders → B2B Service Orders).`, 'success');
+    return createdId;
+  }, [toast]);
+
+  const transitionServiceOrder = useCallback((orderId, nextStatus, note = '', quoteAmount = null) => {
+    setState((prev) => {
+      const ord = (prev.serviceOrders || []).find((s) => s.id === orderId);
+      if (!ord) return prev;
+      const nextQuote = quoteAmount != null ? Number(quoteAmount) : ord.quoteAmount;
+      const isInvoicing = nextStatus === 'invoiced';
+      const nextPaid = isInvoicing ? nextQuote : ord.paidAmount;
+      const repairJobs = ord.linkedRepairJobId
+        ? prev.repairJobs.map((j) => (j.id === ord.linkedRepairJobId ? {
+            ...j,
+            outsourcedCost: isInvoicing ? (j.outsourcedCost || 0) + nextQuote : j.outsourcedCost,
+            timeline: [...j.timeline, { at: nowStamp(), text: `Service ${orderId} → ${nextStatus}${note ? `: ${note}` : ''}` }],
+          } : j))
+        : prev.repairJobs;
+      const financeEntries = isInvoicing && !ord.invoiced
+        ? [{ id: `FIN-${Date.now().toString(36).slice(-5)}`, date: nowDate(), type: 'Expense', category: 'Outsourced B2B Service', mode: 'Bank Transfer', amount: nextQuote, branchId: prev.branches[0]?.id || 'b1', ref: ord.id, note: `${ord.providerName} — ${ord.serviceTitle}` }, ...prev.financeEntries]
+        : prev.financeEntries;
+      return {
+        ...prev,
+        repairJobs,
+        financeEntries,
+        serviceOrders: prev.serviceOrders.map((s) => (s.id === orderId ? {
+          ...s,
+          status: nextStatus,
+          quoteAmount: nextQuote,
+          invoiced: s.invoiced || isInvoicing,
+          paidAmount: nextPaid,
+          history: [...(s.history || []), { at: nowStamp(), status: nextStatus, note: note || `Moved to ${nextStatus}.` }],
+        } : s)),
+        auditLog: logAudit(prev, `B2B service ${orderId} → ${nextStatus}`),
+      };
+    });
+    toast(`Service order ${orderId} updated to ${nextStatus}.`, 'success');
+  }, [toast]);
+
+  const workspace = activeRoute === 'wholesale' ? 'marketplace' : 'business';
+  const switchWorkspace = useCallback((ws) => {
+    if (ws === 'marketplace') setActiveRoute('wholesale');
+    else setActiveRoute('dashboard');
+  }, []);
+
+  const toggleWholesalePublished = useCallback((id) => {
+    setState((prev) => ({
+      ...prev,
+      wholesaleCatalog: (prev.wholesaleCatalog || []).map((w) => (w.id === id ? { ...w, published: w.published === false } : w)),
+    }));
+  }, []);
+
   const receiveUdhariPayment = useCallback((customerId, amount, mode = 'UPI', note = '') => {
     const amt = Number(amount) || 0;
     if (amt <= 0) return;
@@ -1079,6 +1618,11 @@ export function BusinessProvider({ children }) {
     completeSale, reverseInvoice, togglePublishVariant, confirmVariantStock,
     updateReservationStatus, reservePartOnJob, consumePartOnJob, invoiceRepairJob,
     convertLeadToJob, submitC2BBid, convertC2BToRepick, convertRfqQuoteToPO,
+    addToB2BCart, removeFromB2BCart, toggleSaveWholesale, toggleSaveSupplier,
+    checkoutB2BCart, placeDirectB2BOrder, transitionB2BOrder, receiveB2BOrderGRN,
+    recordB2BOrderInvoice, recordB2BOrderPayment, saveWholesaleListing, toggleWholesalePublished,
+    bulkImportWholesaleListings, requestPart, createServiceOrder, transitionServiceOrder,
+    workspace, switchWorkspace,
     receiveUdhariPayment, exportBackupJSON, importBackupJSON, resetDemoData,
     genId, nowDate, nowStamp,
   };
