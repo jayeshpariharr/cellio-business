@@ -1,27 +1,23 @@
-# Architecture — Cellio Business
+# Architecture — Cellio Business (v2.0)
 
-## 1. Design Principles
-- **Independent Value First:** Merchants and independent technicians get complete day-to-day operational utility even with zero marketplace enquiries.
-- **Single Source of Truth:** Shared customers, suppliers, employees, branches, and finance ledger serve both retail and repair operations without duplicated records.
-- **Business Type ≠ User Role:** Business mode controls *which modules are enabled*; RBAC roles control *what actions and sensitive fields a user may access*.
-- **Additive Module Evolution:** Enabling or disabling a module in Settings preserves all underlying records.
+## 1. Core Principles
+- **Independent Operational Value:** Core Business OS (`₹0 / month`) works independently of marketplace lead volume.
+- **Single Source of Truth:** Shared customers, suppliers, employees, branches, and operational finance ledger serve retail, recommerce, wholesale, and repair together.
+- **4-Way Separation:** Business Capabilities ≠ Staff RBAC Roles ≠ Commercial Entitlements ≠ KYB Verification Tier.
+- **Strict Repo Isolation:** `cellio-business` is developed and deployed independently from `local-electronics-prototype` (read-only reference).
 
 ## 2. Application Structure
-- `src/constants/config.js` — Modes, sizes, module registry, RBAC permission matrix, enums, ad placements, tax rule defaults.
-- `src/constants/seedData.js` — Realistic demo dataset generators for `retail`, `repair`, `solo_repair`, and `both`.
-- `src/i18n/translations.js` — English (`en`), Hindi (`hi`), and Gujarati (`gu`) translation tables.
-- `src/context/BusinessContext.jsx` — Unified reactive state store persisted to `localStorage` (`cellio_business_state_v1`) with atomic cross-module operations (`completeSale`, `reverseInvoice`, `consumePartOnJob`, `invoiceRepairJob`, `updateReservationStatus`, `convertLeadToJob`, `receiveUdhariPayment`).
-- `src/components/` — Reusable UI primitives, official Cellio logo wrapper, SVG chart components, and adaptive desktop/mobile layout shell.
-- `src/pages/` — 18 dedicated feature modules covering Retail, Repair, Shared CRM/Finance/Team, Growth/Marketplace/Ads, Reports, and Settings.
+- `src/constants/config.js` — 13 `BUSINESS_CAPABILITIES`, 4 quick-start presets, 15 `ROLES` & `DEFAULT_PERMISSION_MATRIX`, `ENTITLEMENT_PLANS`, `VERIFICATION_TIERS`, 16 `CATEGORY_SCHEMAS`, `STOCK_STATE_TRANSITIONS` FSM, single-source `TAX_RULES_DEFAULT`, consumer-aligned ad/area/placement enums, and `hasContactLeak()`.
+- `src/constants/seedData.js` — `createSeedState()` (demo sandbox) and `createCleanState()` (real empty workspace with zero fake sales).
+- `src/i18n/translations.js` — English (`en`), Hindi (`hi`), and Gujarati (`gu`) labels.
+- `src/context/BusinessContext.jsx` — Unified `localStorage`-persisted store (`cellio_business_state_v2`) with collision-safe monotonic ID counters (`idCounters`), FSM guards, ad-sync contract adapter, read-only consumer bridge (`syncFromConsumerDemo`), and cross-module atomic operations.
+- `src/pages/` — 22 routed feature pages + `AuthOnboarding.jsx`.
 
-## 3. Atomic Data Integrity Rules
-1. **POS Checkout:** Checks stock → prevents duplicate IMEI sale → marks unit `Sold` (or decrements qty) → updates `publicQty` and auto-unpublishes at `0` → posts income ledger entries → updates customer Udhari → appends audit trail.
-2. **Repair Spare Parts Single Deduction:** `Reserve` adjusts `reservedQty` only. `Consume` deducts actual stock **exactly once** and flags `consumed: true`. Generating the repair invoice bills consumed parts and flags `billed: true` **without re-deducting inventory**.
-3. **Returns & Reversals:** Never silently delete finalized invoices. Sales returns issue a Credit Note (`CN-XXXX`), restore serialized units to `Returned`, post a refund/reversal finance entry, and adjust customer Udhari.
+## 3. Enforced Data Integrity Rules (Client-Side Prototype)
+1. **Stock State FSM:** `Sold` units cannot be manually flipped back to `Available` (must use `reverseInvoice` → Credit Note `CN-*`). `Reserved` units cannot be sold unless `fulfillingReservationId` matches. Manual status changes that reduce available stock to `0` automatically pause public listings.
+2. **POS Atomic Checkout & Split Refunds:** `completeSale` validates every serialized unit & non-serialized quantity inside the state updater. `POSBilling` resolves blank split-payment rows to `remainingBalance`. `reverseInvoice` restores non-serialized `publicQty`, splits refund entries across original payment modes, and logs `stockMovements`.
+3. **Repair Billing & Single-Deduct Parts:** `reservePartOnJob` verifies `qty - reservedQty >= requested`. `consumePartOnJob` deducts stock exactly once. `invoiceRepairJob` blocks duplicate invoicing (`if (job.invoiced)`), caps `paidNow <= remainingDue`, bills only consumed parts, and auto-creates/links a `customerId` whenever `due > 0`.
+4. **Duplicate Identifier Guard:** `checkDuplicateIMEI` checks `imei1`, `imei2`, and `serial` across both `products` and `repickDevices`, plus batch-level `Set` deduplication in RFC-4180 CSV imports.
 
 ## 4. Production Backend Roadmap
-To move from this frontend prototype to production:
-- Replace `localStorage` state with PostgreSQL + transactional REST/GraphQL API.
-- Enforce RBAC, tenant isolation (`business_id`), and field-level redaction server-side.
-- Add idempotency keys, row-level locking (`SELECT ... FOR UPDATE`), and optimistic versioning for stock & reservation sync.
-- Integrate encrypted object storage (device intake photos, ownership docs, GST verification) and verified messaging gateways (WhatsApp Business API / SMS).
+Replace client `localStorage` with PostgreSQL + transactional API enforcing tenant isolation (`business_id`), row-level locking (`SELECT ... FOR UPDATE`), idempotency keys, server-side RBAC field projection, IVR/WhatsApp relay webhooks, encrypted KYB object storage, and platform-admin moderation services.

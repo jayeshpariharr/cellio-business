@@ -7,6 +7,9 @@ import { RetailInventory } from './pages/RetailInventory';
 import { POSBilling } from './pages/POSBilling';
 import { PurchasesSuppliers } from './pages/PurchasesSuppliers';
 import { RepickExchange } from './pages/RepickExchange';
+import { AcquireDevices } from './pages/AcquireDevices';
+import { CustomerInquiries } from './pages/CustomerInquiries';
+import { WholesaleRFQ } from './pages/WholesaleRFQ';
 import { SpareParts } from './pages/SpareParts';
 import { RepairJobs } from './pages/RepairJobs';
 import { ToolsOutsourced } from './pages/ToolsOutsourced';
@@ -18,6 +21,7 @@ import { StaffAttendance } from './pages/StaffAttendance';
 import { Finance } from './pages/Finance';
 import { BrandSchemes } from './pages/BrandSchemes';
 import { CellioAds } from './pages/CellioAds';
+import { Entitlements } from './pages/Entitlements';
 import { Reports } from './pages/Reports';
 import { Settings } from './pages/Settings';
 import { Card, Button } from './components/UI';
@@ -28,6 +32,9 @@ const ROUTE_MAP = {
   pos: POSBilling,
   purchases: PurchasesSuppliers,
   repick: RepickExchange,
+  acquire: AcquireDevices,
+  inquiries: CustomerInquiries,
+  wholesale: WholesaleRFQ,
   spare_parts: SpareParts,
   repair_jobs: RepairJobs,
   tools: ToolsOutsourced,
@@ -39,29 +46,42 @@ const ROUTE_MAP = {
   finance: Finance,
   schemes: BrandSchemes,
   ads: CellioAds,
+  entitlements: Entitlements,
   reports: Reports,
   settings: Settings,
 };
 
 export default function App() {
-  const { state, activeRoute, navigate, can } = useBusiness();
+  const { state, activeRoute, navigate, can, isModuleEnabled, toggleModule } = useBusiness();
 
   if (!state.authenticated) {
     return <AuthOnboarding />;
   }
 
   const Page = ROUTE_MAP[activeRoute] || Dashboard;
-  const restricted = activeRoute !== 'dashboard' && activeRoute !== 'settings' && !can(activeRoute, 'view');
+  const alwaysOpen = activeRoute === 'dashboard' || activeRoute === 'settings';
+  const moduleDisabled = !alwaysOpen && !isModuleEnabled(activeRoute);
+  const restricted = !alwaysOpen && !can(activeRoute, 'view');
 
   return (
     <Layout>
-      {restricted ? (
+      {moduleDisabled ? (
+        <Card title="Module Currently Disabled">
+          <p className="text-sm text-[#64748B]">
+            <strong>{activeRoute.replace(/_/g, ' ')}</strong> is currently turned off in your business setup. No data was deleted.
+          </p>
+          <div className="mt-4 flex gap-2">
+            <Button size="sm" onClick={() => toggleModule(activeRoute)}>Enable Module</Button>
+            <Button size="sm" variant="secondary" onClick={() => navigate('dashboard')}>Return Home</Button>
+          </div>
+        </Card>
+      ) : restricted ? (
         <Card title="Access Restricted for Current Role">
           <p className="text-sm text-[#64748B]">
             Your active role (<strong>{state.activeRole.replace(/_/g, ' ')}</strong>) does not have permission to view <strong>{activeRoute.replace(/_/g, ' ')}</strong>.
           </p>
           <div className="mt-4">
-            <Button size="sm" onClick={() => navigate('dashboard')}>Return to Dashboard</Button>
+            <Button size="sm" onClick={() => navigate('dashboard')}>Return Home</Button>
           </div>
         </Card>
       ) : (

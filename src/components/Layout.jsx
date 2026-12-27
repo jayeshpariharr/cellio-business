@@ -4,6 +4,7 @@ import {
   BookOpen, Inbox, Users, Store, UserCheck, Wallet, Award, Megaphone, BarChart3,
   Settings, Menu, X, ChevronLeft, ChevronRight, Bell, Search, Globe, Shield,
   Building2, Calendar, WifiOff, RefreshCw, LogOut, CheckCircle2, AlertTriangle, Info,
+  HandCoins, MessageSquareQuote, FileText, Sparkles,
 } from 'lucide-react';
 import { useBusiness } from '../context/BusinessContext';
 import { BrandLogo } from './BrandLogo';
@@ -18,50 +19,60 @@ const NAV_GROUPS = [
     items: [{ id: 'dashboard', labelKey: 'nav_dashboard', icon: LayoutDashboard, always: true }],
   },
   {
-    id: 'retail',
-    labelKey: 'grp_retail',
+    id: 'sell',
+    labelKey: 'grp_sell',
     items: [
       { id: 'inventory', labelKey: 'nav_inventory', icon: Package, module: 'inventory' },
+      { id: 'marketplace', labelKey: 'nav_marketplace', icon: Store, module: 'marketplace' },
+      { id: 'inquiries', labelKey: 'nav_inquiries', icon: MessageSquareQuote, module: 'inquiries' },
       { id: 'pos', labelKey: 'nav_pos', icon: Receipt, module: 'pos' },
-      { id: 'purchases', labelKey: 'nav_purchases', icon: ShoppingBag, module: 'purchases' },
+    ],
+  },
+  {
+    id: 'acquire',
+    labelKey: 'grp_acquire',
+    items: [
+      { id: 'acquire', labelKey: 'nav_acquire', icon: HandCoins, module: 'acquire' },
       { id: 'repick', labelKey: 'nav_repick', icon: Repeat, module: 'repick' },
-      { id: 'schemes', labelKey: 'nav_schemes', icon: Award, module: 'schemes' },
+    ],
+  },
+  {
+    id: 'buy',
+    labelKey: 'grp_buy',
+    items: [
+      { id: 'wholesale', labelKey: 'nav_wholesale', icon: FileText, module: 'wholesale' },
+      { id: 'purchases', labelKey: 'nav_purchases', icon: ShoppingBag, module: 'purchases' },
     ],
   },
   {
     id: 'repair',
     labelKey: 'grp_repair',
     items: [
+      { id: 'leads', labelKey: 'nav_leads', icon: Inbox, module: 'leads' },
       { id: 'repair_jobs', labelKey: 'nav_repair_jobs', icon: Wrench, module: 'repair_jobs' },
       { id: 'spare_parts', labelKey: 'nav_spare_parts', icon: Cpu, module: 'spare_parts' },
-      { id: 'tools', labelKey: 'nav_tools', icon: Hammer, module: 'tools' },
       { id: 'services', labelKey: 'nav_services', icon: BookOpen, module: 'services' },
-      { id: 'leads', labelKey: 'nav_leads', icon: Inbox, module: 'leads' },
+      { id: 'tools', labelKey: 'nav_tools', icon: Hammer, module: 'tools' },
     ],
   },
   {
-    id: 'shared',
-    labelKey: 'grp_shared',
+    id: 'manage',
+    labelKey: 'grp_manage',
     items: [
       { id: 'customers', labelKey: 'nav_customers', icon: Users, module: 'customers' },
-      { id: 'staff', labelKey: 'nav_staff', icon: UserCheck, module: 'staff' },
       { id: 'finance', labelKey: 'nav_finance', icon: Wallet, module: 'finance' },
-    ],
-  },
-  {
-    id: 'growth',
-    labelKey: 'grp_growth',
-    items: [
-      { id: 'marketplace', labelKey: 'nav_marketplace', icon: Store, module: 'marketplace' },
-      { id: 'ads', labelKey: 'nav_ads', icon: Megaphone, module: 'ads' },
-    ],
-  },
-  {
-    id: 'admin',
-    labelKey: 'grp_admin',
-    items: [
+      { id: 'staff', labelKey: 'nav_staff', icon: UserCheck, module: 'staff' },
       { id: 'reports', labelKey: 'nav_reports', icon: BarChart3, module: 'reports' },
       { id: 'settings', labelKey: 'nav_settings', icon: Settings, always: true },
+    ],
+  },
+  {
+    id: 'grow',
+    labelKey: 'grp_grow',
+    items: [
+      { id: 'schemes', labelKey: 'nav_schemes', icon: Award, module: 'schemes' },
+      { id: 'ads', labelKey: 'nav_ads', icon: Megaphone, module: 'ads' },
+      { id: 'entitlements', labelKey: 'nav_entitlements', icon: Sparkles, module: 'entitlements' },
     ],
   },
 ];
@@ -226,8 +237,14 @@ export function Layout({ children }) {
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const active = activeRoute === item.id;
-                  const leadCount = item.id === 'leads' ? state.repairLeads.filter((l) => l.status === 'New').length : 0;
-                  const overdueCount = item.id === 'repair_jobs' ? state.repairJobs.filter((j) => j.promisedDate < new Date().toISOString().slice(0, 10) && !['Delivered', 'Cancelled', 'Unrepairable'].includes(j.status)).length : 0;
+                  const badgeCount =
+                    item.id === 'leads' ? state.repairLeads.filter((l) => l.status === 'New').length
+                    : item.id === 'acquire' ? (state.c2bRequests || []).filter((r) => r.status === 'Needs Bid' || r.status === 'Offer Accepted').length
+                    : item.id === 'inquiries' ? (state.productInquiries || []).filter((q) => q.status === 'Needs Quote').length
+                    : item.id === 'wholesale' ? (state.wholesaleRfqs || []).filter((r) => r.status === 'Quotes Received').length
+                    : item.id === 'repair_jobs' ? state.repairJobs.filter((j) => j.promisedDate < new Date().toISOString().slice(0, 10) && !['Delivered', 'Cancelled', 'Unrepairable'].includes(j.status)).length
+                    : 0;
+                  const badgeDanger = item.id === 'repair_jobs';
                   return (
                     <button
                       key={item.id}
@@ -242,11 +259,10 @@ export function Layout({ children }) {
                     >
                       <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#FFB800]' : ''}`} />
                       {!collapsed && <span className="truncate flex-1 text-left">{t(item.labelKey)}</span>}
-                      {!collapsed && leadCount > 0 && (
-                        <span className="rounded-full bg-[#FFB800] px-1.5 py-0.5 text-[10px] font-bold text-[#172033]">{leadCount}</span>
-                      )}
-                      {!collapsed && overdueCount > 0 && (
-                        <span className="rounded-full bg-[#C93636] px-1.5 py-0.5 text-[10px] font-bold text-white">{overdueCount}</span>
+                      {!collapsed && badgeCount > 0 && (
+                        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${badgeDanger ? 'bg-[#C93636] text-white' : 'bg-[#FFB800] text-[#172033]'}`}>
+                          {badgeCount}
+                        </span>
                       )}
                     </button>
                   );

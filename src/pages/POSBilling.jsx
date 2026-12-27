@@ -83,8 +83,18 @@ export function POSBilling() {
   const handleCheckout = () => {
     if (!cart.length) return toast('Add items to the bill first.', 'error');
     const cust = state.customers.find((c) => c.id === customerId);
+    // FIXED: Blank split payment amount resolves to REMAINING balance (not full grandTotal!)
+    const explicitSum = payments.reduce((s, p) => s + (p.amount === '' ? 0 : Number(p.amount) || 0), 0);
+    let remaining = Math.max(0, grandTotal - explicitSum);
     const cleanedPayments = payments
-      .map((p) => ({ mode: p.mode, amount: p.amount === '' ? grandTotal : Number(p.amount) }))
+      .map((p) => {
+        if (p.amount === '') {
+          const take = remaining;
+          remaining = 0;
+          return { mode: p.mode, amount: take };
+        }
+        return { mode: p.mode, amount: Number(p.amount) || 0 };
+      })
       .filter((p) => p.amount > 0);
     const totalEntered = cleanedPayments.filter((p) => p.mode !== 'Credit').reduce((s, p) => s + p.amount, 0);
     if (totalEntered < grandTotal && !cust && billType === 'Sale') {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Store, Wrench, Layers, User, ArrowRight, ArrowLeft, CheckCircle2,
   ShieldCheck, Upload, Sparkles, Building2, Check,
@@ -7,7 +7,7 @@ import { useBusiness } from '../context/BusinessContext';
 import { BrandLogo } from '../components/BrandLogo';
 import { Button, Badge } from '../components/UI';
 import {
-  BUSINESS_MODES, BUSINESS_SIZES, ALL_MODULES, ONBOARDING_METHODS,
+  BUSINESS_MODES, BUSINESS_SIZES, ALL_MODULES, ONBOARDING_METHODS, ONBOARDING_DRAFT_KEY,
 } from '../constants/config';
 
 const STEPS = [
@@ -26,30 +26,34 @@ export function AuthOnboarding() {
   const [view, setView] = useState('login'); // 'login' | 'onboard'
   const [step, setStep] = useState(1);
 
-  const [form, setForm] = useState({
-    ownerName: '',
-    email: '',
-    phone: '',
-    mode: 'both',
-    size: 'small_shop',
-    name: '',
-    address: '',
-    serviceArea: 'Vapi, Gunjan, Chala',
-    hours: '10:00 AM – 9:00 PM',
-    gstStatus: 'Unregistered',
-    categories: ['Smartphones', 'Accessories'],
-    repairSpecializations: ['Screen Replacement', 'Battery'],
-    employeeCount: 3,
-    branchCount: 1,
-    enabledModules: [...BUSINESS_MODES.both.defaultModules],
-    onboardingMethod: 'fresh',
-    verifyAgreed: true,
+  const [form, setForm] = useState(() => {
+    try {
+      const saved = localStorage.getItem(ONBOARDING_DRAFT_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch { /* ignore */ }
+    return {
+      ownerName: '', email: '', phone: '', mode: 'both', size: 'small_shop', name: '',
+      address: '', serviceArea: 'Vapi, Gunjan, Chala', hours: '10:00 AM – 9:00 PM',
+      gstStatus: 'Unregistered', categories: ['Smartphones', 'Accessories'],
+      repairSpecializations: ['Screen Replacement', 'Battery'], employeeCount: 3, branchCount: 1,
+      capabilities: [...BUSINESS_MODES.both.defaultCapabilities],
+      enabledModules: [...BUSINESS_MODES.both.defaultModules],
+      onboardingMethod: 'fresh', verifyAgreed: true,
+    };
   });
+
+  // Auto-save onboarding draft so refreshing never wipes progress!
+  useEffect(() => {
+    if (view === 'onboard') {
+      try { localStorage.setItem(ONBOARDING_DRAFT_KEY, JSON.stringify(form)); } catch { /* ignore */ }
+    }
+  }, [form, view]);
 
   const selectMode = (modeId) => {
     setForm((prev) => ({
       ...prev,
       mode: modeId,
+      capabilities: [...BUSINESS_MODES[modeId].defaultCapabilities],
       enabledModules: prev.size === 'solo'
         ? BUSINESS_MODES[modeId].defaultModules.filter((m) => m !== 'staff')
         : [...BUSINESS_MODES[modeId].defaultModules],
@@ -77,12 +81,13 @@ export function AuthOnboarding() {
   };
 
   const handleLaunch = () => {
+    try { localStorage.removeItem(ONBOARDING_DRAFT_KEY); } catch { /* ignore */ }
     completeOnboarding({
       profile: {
-        name: form.name || 'My Cellio Business (Demo)',
+        name: form.name || 'My Cellio Business',
         ownerName: form.ownerName || 'Business Owner',
-        phone: form.phone || '+91 98250 00000',
-        email: form.email || 'owner@demo.local',
+        phone: form.phone || '',
+        email: form.email || '',
         address: form.address || 'Vapi, Gujarat',
         serviceArea: form.serviceArea,
         hours: form.hours,
@@ -94,6 +99,7 @@ export function AuthOnboarding() {
       },
       mode: form.mode,
       size: form.size,
+      capabilities: form.capabilities || BUSINESS_MODES[form.mode].defaultCapabilities,
       enabledModules: form.enabledModules,
       onboardingMethod: form.onboardingMethod,
     });

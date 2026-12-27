@@ -7,7 +7,7 @@ import {
 import { REPICK_GRADES } from '../constants/config';
 
 export function RepickExchange() {
-  const { state, updateState, can, canViewPurchasePrice, canViewMargins, toast, genId, nowDate } = useBusiness();
+  const { state, updateState, checkDuplicateIMEI, can, canViewPurchasePrice, canViewMargins, toast, genId, nowDate } = useBusiness();
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({
     source: 'Customer Exchange', brand: '', model: '', storage: '128GB', color: '',
@@ -22,6 +22,13 @@ export function RepickExchange() {
       toast('Brand, model & expected resale price are required.', 'error');
       return;
     }
+    if (form.imei) {
+      const dup = checkDuplicateIMEI(form.imei);
+      if (dup) {
+        toast(`Duplicate IMEI blocked: already in ${dup.where}`, 'error');
+        return;
+      }
+    }
     updateState((prev) => ({
       ...prev,
       repickDevices: [
@@ -31,22 +38,30 @@ export function RepickExchange() {
           purchaseCost: Number(form.purchaseCost) || 0,
           refurbCost: Number(form.refurbCost) || 0,
           expectedResale: Number(form.expectedResale) || 0,
-          status: 'Ready for Sale', published: false, photos: 0, hasVideo: false,
+          status: 'Under Inspection', published: false, photos: 0, hasVideo: false, isSampleVideo: false,
           branchId: prev.activeBranchId === 'all' ? 'b1' : prev.activeBranchId, intakeDate: nowDate(),
         },
         ...prev.repickDevices,
       ],
     }));
     setShowAdd(false);
-    toast('RePick device logged with separate cosmetic & functional records.', 'success');
+    toast('RePick device logged as Under Inspection (complete photos & check before publishing).', 'success');
   };
 
   const togglePublish = (id) => {
+    const dev = state.repickDevices.find((d) => d.id === id);
+    if (!dev) return;
+    if (!dev.published) {
+      if (state.verificationTier === 'unverified') return toast('Verify business before publishing publicly.', 'warning');
+      if ((dev.photos || 0) < 1 || dev.status !== 'Ready for Sale') {
+        return toast('Publish blocked: mark Ready for Sale and attach ≥1 actual photo first.', 'error');
+      }
+    }
     updateState((prev) => ({
       ...prev,
       repickDevices: prev.repickDevices.map((d) => (d.id === id ? { ...d, published: !d.published } : d)),
     }));
-    toast('RePick Cellio listing status updated (no cost or full IMEI exposed).', 'success');
+    toast(!dev.published ? 'RePick published (no cost or full IMEI exposed).' : 'RePick listing paused.', 'success');
   };
 
   return (

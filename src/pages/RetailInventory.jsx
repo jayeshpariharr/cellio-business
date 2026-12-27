@@ -8,12 +8,28 @@ import {
   PageHeader, Card, Button, Badge, StatusPill, SearchInput, Tabs, Modal, EmptyState,
   formatINR, downloadCSV,
 } from '../components/UI';
-import { PRODUCT_CATEGORIES, INVENTORY_STATES } from '../constants/config';
+import { PRODUCT_CATEGORIES, CATEGORY_SCHEMAS, STOCK_STATE_TRANSITIONS } from '../constants/config';
+
+// RFC-4180 aware single-line CSV splitter (handles quoted commas cleanly)
+function parseCSVLine(line) {
+  const out = [];
+  let cur = '';
+  let inQ = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"' && line[i + 1] === '"') { cur += '"'; i += 1; }
+    else if (ch === '"') inQ = !inQ;
+    else if (ch === ',' && !inQ) { out.push(cur.trim()); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
 
 export function RetailInventory() {
   const {
-    state, addRetailProduct, addUnitToVariant, togglePublishVariant,
-    updateState, can, canViewPurchasePrice, canViewMargins, routeIntent, clearRouteIntent, toast,
+    state, addRetailProduct, addUnitToVariant, togglePublishVariant, confirmVariantStock,
+    updateUnitStatus, updateState, can, canViewPurchasePrice, canViewMargins, routeIntent, clearRouteIntent, toast,
   } = useBusiness();
 
   const [tab, setTab] = useState('catalog'); // catalog | imei | ageing | movements
@@ -26,8 +42,8 @@ export function RetailInventory() {
   const [csvModal, setCsvModal] = useState(false);
 
   const [newForm, setNewForm] = useState({
-    brand: '', model: '', category: 'New Phone', serialized: true,
-    variantLabel: '', ram: '8GB', storage: '128GB', color: '', sku: '', barcode: '',
+    brand: '', model: '', category: 'Smartphone', serialized: true, serialType: 'imei',
+    variantLabel: '', sku: '', barcode: '', specs: {},
     mrp: '', purchasePrice: '', sellingPrice: '', imei1: '', imei2: '', serial: '',
     qty: 5, reorderLevel: 2, taxRate: 18, branchId: 'b1', location: 'Shelf A1', condition: 'Sealed New',
   });
@@ -122,22 +138,7 @@ export function RetailInventory() {
   };
 
   const handleUpdateUnitStatus = (productId, variantId, unitId, status) => {
-    updateState((prev) => ({
-      ...prev,
-      products: prev.products.map((p) => {
-        if (p.id !== productId) return p;
-        return {
-          ...p,
-          variants: p.variants.map((v) => {
-            if (v.id !== variantId) return v;
-            const nextUnits = v.units.map((u) => (u.id === unitId ? { ...u, status } : u));
-            const avail = nextUnits.filter((u) => u.status === 'Available').length;
-            return { ...v, units: nextUnits, publicQty: v.published ? avail : v.publicQty };
-          }),
-        };
-      }),
-    }));
-    toast(`Unit status updated to ${status}.`, 'success');
+    updateUnitStatus(productId, variantId, unitId, status);
   };
 
   const handleTransferUnit = () => {
@@ -175,26 +176,32 @@ export function RetailInventory() {
   };
 
   const handleImportCSV = () => {
-    const lines = csvText.trim().split('\n').filter(Boolean);
+    const lines = csvText.trim().split(/\r?\n/).filter(Boolean);
     if (lines.length < 2) return toast('Provide header + at least one row.', 'error');
-    const headers = lines[0].split(',').map((h) => h.trim());
+    const headers = parseCSVLine(lines[0]);
+    const seenIds = new Set();
     let imported = 0;
+    let skipped = 0;
     for (let i = 1; i < lines.length; i += 1) {
-      const cols = lines[i].split(',').map((c) => c.trim());
+      const cols = parseCSVLine(lines[i]);
       const row = {};
       headers.forEach((h, idx) => { row[h] = cols[idx] || ''; });
       if (row.brand && row.model && row.sellingPrice) {
+        const schema = CATEGORY_SCHEMAS[row.category] || CATEGORY_SCHEMAS.Smartphone;
         const res = addRetailProduct({
-          brand: row.brand, model: row.model, category: row.category || 'New Phone',
-          serialized: !!row.imei1, variantLabel: row.variant || 'Standard',
-          imei1: row.imei1 || '', purchasePrice: row.purchasePrice || 0,
+          brand: row.brand, model: row.model, category: row.category || 'Smartphone',
+          serialType: row.imei1 ? 'imei' : row.serial ? 'serial' : schema.serialType,
+          serialized: !!(row.imei1 || row.serial || schema.serialType !== 'none'),
+          variantLabel: row.variant || 'Standard',
+          imei1: row.imei1 || '', serial: row.serial || '', purchasePrice: row.purchasePrice || 0,
           sellingPrice: row.sellingPrice || 0, qty: Number(row.qty) || 1,
-        });
+        }, seenIds);
         if (res.ok) imported += 1;
-      }
+        else skipped += 1;
+      } else skipped += 1;
     }
     setCsvModal(false);
-    toast(`Imported ${imported} row(s) from CSV.`, 'success');
+    toast(`CSV import finished: ${imported} added, ${skipped} skipped/duplicate.`, imported > 0 ? 'success' : 'warning');
   };
 
   const exportStockCSV = () => {
@@ -329,11 +336,23 @@ export function RetailInventory() {
                                   {canViewMargins && <span className="text-[#16865B]">Margin: <strong>{formatINR(margin)}</strong></span>}
                                   <span>Stock: <strong>{avail}</strong></span>
                                 </div>
+                                {v.specs && Object.keys(v.specs).length > 0 && (
+                                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                    {Object.entries(v.specs).filter(([, val]) => val && val !== '-').map(([k, val]) => (
+                                      <span key={k} className="rounded bg-white border border-[#E2E8F0] px-1.5 py-0.5 text-[10px] text-[#475569]">
+                                        <span className="capitalize text-[#94A3B8]">{k}:</span> {val}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                               <div className="flex flex-wrap gap-2 shrink-0">
+                                <Button variant="ghost" size="xs" onClick={() => confirmVariantStock(p.id, v.id)}>
+                                  Confirm Stock ({v.lastStockConfirmedAt?.slice(5) || '—'})
+                                </Button>
                                 {can('inventory', 'create') && (
                                   <Button variant="secondary" size="xs" icon={Plus} onClick={() => setUnitModal({ product: p, variant: v })}>
-                                    {p.serialized ? 'Add IMEI Unit' : 'Add Qty'}
+                                    {p.serialized ? (p.serialType === 'serial' ? 'Add Serial Unit' : 'Add IMEI Unit') : 'Add Qty'}
                                   </Button>
                                 )}
                                 {can('marketplace', 'edit') && (
@@ -376,13 +395,14 @@ export function RetailInventory() {
                                         <td className="px-3 py-2 text-[#475569]">{u.condition}</td>
                                         <td className="px-3 py-2 text-[#64748B] tabular">{u.purchaseDate}</td>
                                         <td className="px-3 py-2">
-                                          {can('inventory', 'edit') ? (
+                                          {can('inventory', 'edit') && (STOCK_STATE_TRANSITIONS[u.status] || []).length > 0 ? (
                                             <select
                                               className="rounded border border-[#E2E8F0] bg-white px-1.5 py-0.5 text-[11px] font-semibold"
                                               value={u.status}
                                               onChange={(e) => handleUpdateUnitStatus(p.id, v.id, u.id, e.target.value)}
                                             >
-                                              {INVENTORY_STATES.map((st) => <option key={st} value={st}>{st}</option>)}
+                                              <option value={u.status}>{u.status}</option>
+                                              {(STOCK_STATE_TRANSITIONS[u.status] || []).map((st) => <option key={st} value={st}>→ {st}</option>)}
                                             </select>
                                           ) : (
                                             <StatusPill status={u.status} />
@@ -523,11 +543,11 @@ export function RetailInventory() {
             <div><label className="label-base">Brand *</label><input className="input-base" required value={newForm.brand} onChange={(e) => setNewForm({ ...newForm, brand: e.target.value })} placeholder="e.g. Samsung" /></div>
             <div><label className="label-base">Model *</label><input className="input-base" required value={newForm.model} onChange={(e) => setNewForm({ ...newForm, model: e.target.value })} placeholder="e.g. Galaxy A36 5G" /></div>
             <div>
-              <label className="label-base">Category</label>
+              <label className="label-base">Category (Extensible Schema)</label>
               <select className="input-base" value={newForm.category} onChange={(e) => {
                 const c = e.target.value;
-                const ser = ['New Phone', 'RePick Phone', 'Feature Phone', 'Laptop', 'Tablet'].includes(c);
-                setNewForm({ ...newForm, category: c, serialized: ser });
+                const schema = CATEGORY_SCHEMAS[c] || CATEGORY_SCHEMAS.Smartphone;
+                setNewForm({ ...newForm, category: c, serialType: schema.serialType, serialized: schema.serialType !== 'none', specs: {} });
               }}>
                 {PRODUCT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
@@ -545,11 +565,28 @@ export function RetailInventory() {
             Serialized IMEI tracking (disable for chargers, tempered glass, cases, etc.)
           </label>
 
-          {newForm.serialized ? (
+          {/* Category-specific technical specs */}
+          {CATEGORY_SCHEMAS[newForm.category]?.specFields?.length > 0 && (
+            <div className="grid sm:grid-cols-3 gap-2.5 rounded-xl bg-[#EFF5FF]/40 p-3 border border-[#DCE8FF]">
+              {CATEGORY_SCHEMAS[newForm.category].specFields.map((fk) => (
+                <div key={fk}>
+                  <label className="label-base">{CATEGORY_SCHEMAS[newForm.category].specLabels[fk] || fk}</label>
+                  <input className="input-base text-xs py-1.5" value={newForm.specs?.[fk] || ''} onChange={(e) => setNewForm({ ...newForm, specs: { ...(newForm.specs || {}), [fk]: e.target.value } })} />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {newForm.serialType === 'imei' ? (
             <div className="grid sm:grid-cols-3 gap-3 rounded-xl bg-slate-50 p-3 border border-[#E2E8F0]">
               <div><label className="label-base">IMEI 1</label><input className="input-base font-mono" value={newForm.imei1} onChange={(e) => setNewForm({ ...newForm, imei1: e.target.value })} placeholder="15-digit IMEI" /></div>
               <div><label className="label-base">IMEI 2 (optional)</label><input className="input-base font-mono" value={newForm.imei2} onChange={(e) => setNewForm({ ...newForm, imei2: e.target.value })} /></div>
               <div><label className="label-base">Serial No.</label><input className="input-base font-mono" value={newForm.serial} onChange={(e) => setNewForm({ ...newForm, serial: e.target.value })} /></div>
+            </div>
+          ) : newForm.serialType === 'serial' ? (
+            <div className="grid sm:grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 border border-[#E2E8F0]">
+              <div><label className="label-base">Serial / Service Tag (No IMEI needed)</label><input className="input-base font-mono" value={newForm.serial} onChange={(e) => setNewForm({ ...newForm, serial: e.target.value })} placeholder="e.g. C02MBA3M0019X" /></div>
+              <div><label className="label-base">Storage Location</label><input className="input-base" value={newForm.location} onChange={(e) => setNewForm({ ...newForm, location: e.target.value })} /></div>
             </div>
           ) : (
             <div className="grid sm:grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 border border-[#E2E8F0]">

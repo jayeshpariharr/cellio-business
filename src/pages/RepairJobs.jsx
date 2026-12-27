@@ -49,8 +49,10 @@ export function RepairJobs() {
     const q = search.trim().toLowerCase();
     return state.repairJobs.filter((j) => {
       if (state.activeBranchId !== 'all' && j.branchId !== state.activeBranchId) return false;
-      if (state.activeRole === 'technician' && j.assignedTechId !== 'e5' && j.assignedTechId !== 'e4' && j.assignedTechId !== state.employees[0]?.id) {
-        // show assigned technician jobs
+      // FIXED: Technician role actually scopes to technician-assigned jobs
+      if (state.activeRole === 'technician') {
+        const techEmp = state.employees.find((e) => e.role === 'technician');
+        if (techEmp && j.assignedTechId !== techEmp.id) return false;
       }
       if (!q) return true;
       return `${j.id} ${j.customerName} ${j.brand} ${j.model} ${j.imei} ${j.issue} ${j.status}`.toLowerCase().includes(q);
@@ -134,21 +136,25 @@ export function RepairJobs() {
     }));
   };
 
-  const computeEstimateTotal = (job) => {
-    const partsRev = (job.allocatedParts || []).reduce((s, p) => s + p.unitPrice * p.qty, 0);
+  // FIXED: Reconciles consumed parts separately from reserved-only parts so billing total matches!
+  const computeEstimateTotal = (job, consumedOnly = false) => {
+    const list = consumedOnly ? (job.allocatedParts || []).filter((p) => p.consumed) : (job.allocatedParts || []);
+    const partsRev = list.reduce((s, p) => s + p.unitPrice * p.qty, 0);
     const sub = partsRev + (Number(job.estimate?.labour) || 0) + (Number(job.estimate?.diagnosisFee) || 0) - (Number(job.estimate?.discount) || 0);
-    const tax = state.businessProfile.taxEnabled ? Math.round((Math.max(0, sub) * (job.estimate?.taxRate || 0)) / 100) : 0;
+    const enabledRates = new Set(state.taxRules.filter((tr) => tr.enabled).map((tr) => tr.rate));
+    const tax = state.businessProfile.taxEnabled && enabledRates.has(job.estimate?.taxRate) ? Math.round((Math.max(0, sub) * (job.estimate?.taxRate || 0)) / 100) : 0;
     return { partsRev, sub: Math.max(0, sub), tax, total: Math.max(0, sub + tax) };
   };
 
   const handleBillSubmit = () => {
     if (!selectedJob) return;
-    const est = computeEstimateTotal(selectedJob);
+    const isWaterDamage = selectedJob.diagnosis?.['Water damage'] === 'Fail';
+    const est = computeEstimateTotal(selectedJob, true);
     const due = Math.max(0, est.total - (Number(selectedJob.paidAmount) || 0));
     invoiceRepairJob(selectedJob.id, {
       paymentMode: billForm.paymentMode,
       paidNow: billForm.paidNow === '' ? due : Number(billForm.paidNow),
-      warrantyDays: Number(billForm.warrantyDays) || 0,
+      warrantyDays: isWaterDamage ? 0 : Number(billForm.warrantyDays) || 0,
       warrantyCovered: billForm.warrantyCovered,
     });
   };
@@ -414,6 +420,22 @@ export function RepairJobs() {
                     );
                   })}
                 </div>
+                <div className="pt-3 border-t border-[#E2E8F0]">
+                  <div className="text-xs font-bold text-[#172033] mb-2">Post-Repair Quality Check (QC)</div>
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                    {['Display', 'Touch', 'Battery', 'Charging', 'Speaker', 'Microphone', 'Cameras', 'Network'].map((qc) => {
+                      const val = selectedJob.qcChecklist?.[qc] || 'Not Tested';
+                      return (
+                        <div key={qc} className="flex items-center justify-between gap-2 rounded-lg border border-[#DCE8FF] bg-[#EFF5FF]/40 px-3 py-1.5 text-xs">
+                          <span className="font-medium text-[#172033]">{qc}</span>
+                          <select className="rounded border border-[#E2E8F0] bg-white px-1 py-0.5 text-[11px] font-semibold" value={val} onChange={(e) => updateDiagnosis(selectedJob.id, qc, e.target.value, true)}>
+                            <option>Not Tested</option><option>Pass</option><option>Fail</option><option>Not Applicable</option>
+                          </select>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -497,12 +519,24 @@ export function RepairJobs() {
             )}
 
             {jobTab === 'billing' && (() => {
-              const est = computeEstimateTotal(selectedJob);
+              const est = computeEstimateTotal(selectedJob, true);
+              const unconsumed = selectedJob.allocatedParts.filter((p) => !p.consumed).length;
+              const isWater = selectedJob.diagnosis?.['Water damage'] === 'Fail';
               const partCost = selectedJob.allocatedParts.filter((p) => p.consumed).reduce((s, p) => s + p.unitCost * p.qty, 0);
               const grossMargin = est.sub - partCost - (selectedJob.outsourcedCost || 0) - (selectedJob.techIncentive || 0);
               const due = Math.max(0, (selectedJob.invoiced ? selectedJob.totalBilled : est.total) - (selectedJob.paidAmount || 0));
               return (
                 <div className="space-y-4 text-xs">
+                  {unconsumed > 0 && !selectedJob.invoiced && (
+                    <div className="rounded-xl border border-[#F6DF98] bg-[#FFF3D1] px-3.5 py-2 text-[#8A5A00]">
+                      <strong>{unconsumed} reserved part(s)</strong> are not yet consumed and are excluded from this bill. Consume them on the Spare Parts tab first if installed.
+                    </div>
+                  )}
+                  {isWater && !selectedJob.invoiced && (
+                    <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2 text-[#991B1B]">
+                      <strong>Water-damage policy:</strong> Warranty defaults to <strong>0 days</strong> unless explicitly overridden.
+                    </div>
+                  )}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div className="rounded-xl bg-slate-50 border border-[#E2E8F0] p-3"><div className="text-[#64748B]">Service Total</div><div className="text-lg font-bold tabular text-[#103FA3]">{formatINR(selectedJob.invoiced ? selectedJob.totalBilled : est.total)}</div></div>
                     <div className="rounded-xl bg-slate-50 border border-[#E2E8F0] p-3"><div className="text-[#64748B]">Already Paid</div><div className="text-lg font-bold tabular text-[#16865B]">{formatINR(selectedJob.paidAmount)}</div></div>

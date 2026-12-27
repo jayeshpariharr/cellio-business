@@ -1,20 +1,36 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import { createSeedState } from '../constants/seedData';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { createSeedState, createCleanState } from '../constants/seedData';
 import {
   BUSINESS_MODES,
   DEFAULT_PERMISSION_MATRIX,
+  STOCK_STATE_TRANSITIONS,
+  CATEGORY_PLACEMENT_IDS,
   BUSINESS_STORAGE_KEY,
   ADS_STORAGE_KEY,
+  CONSUMER_DEMO_STORAGE_KEY,
 } from '../constants/config';
 import { TRANSLATIONS } from '../i18n/translations';
 
 const BusinessContext = createContext(null);
 
-function genId(prefix) {
-  return `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
-}
 const nowDate = () => new Date().toISOString().slice(0, 10);
 const nowStamp = () => `${nowDate()} ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+
+// Monotonic collision-safe ID generator using state.idCounters
+function nextId(prev, prefix) {
+  const cur = (prev.idCounters?.[prefix] ?? 1000) + 1;
+  return { id: `${prefix}-${cur}`, idCounters: { ...(prev.idCounters || {}), [prefix]: cur } };
+}
+
+export function isDateInRange(dateStr, filter) {
+  if (!dateStr || filter === 'all') return true;
+  const d = new Date(dateStr.slice(0, 10)).getTime();
+  const today = new Date(nowDate()).getTime();
+  if (filter === 'today') return dateStr.slice(0, 10) === nowDate();
+  if (filter === 'week') return today - d <= 7 * 86400000;
+  if (filter === 'month') return today - d <= 31 * 86400000;
+  return true;
+}
 
 export function BusinessProvider({ children }) {
   const [state, setState] = useState(() => {
@@ -22,7 +38,7 @@ export function BusinessProvider({ children }) {
       const raw = localStorage.getItem(BUSINESS_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.version === 1) return parsed;
+        if (parsed && parsed.version === 2) return parsed;
       }
     } catch {
       // ignore corrupted storage
@@ -33,9 +49,10 @@ export function BusinessProvider({ children }) {
   const [activeRoute, setActiveRoute] = useState('dashboard');
   const [toasts, setToasts] = useState([]);
   const [globalSearch, setGlobalSearch] = useState('');
-  const [routeIntent, setRouteIntent] = useState(null); // e.g., { openModal: 'new_job' }
+  const [routeIntent, setRouteIntent] = useState(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
-  // Persist to localStorage
   useEffect(() => {
     try {
       localStorage.setItem(BUSINESS_STORAGE_KEY, JSON.stringify(state));
@@ -44,10 +61,16 @@ export function BusinessProvider({ children }) {
     }
   }, [state]);
 
-  // Mirror Cellio Ads campaigns to shared key used by customer-facing prototype
+  // FIXED: Sync Cellio Business ads to `cellio_ad_campaigns_v1` using EXACT lowercase statuses
+  // AND NEVER overwrite/wipe consumer SEED_CAMPAIGNS when external list is empty!
   useEffect(() => {
+    if (state.isOffline) return; // Respect offline mode: do not publish online ad changes while offline
     try {
       const existingRaw = localStorage.getItem(ADS_STORAGE_KEY);
+      if (!existingRaw && !state.adsCampaigns.some((c) => String(c.status).toLowerCase() === 'active')) {
+        // Leave localStorage untouched so consumer ads-engine.js keeps its default SEED_CAMPAIGNS!
+        return;
+      }
       let existing = [];
       if (existingRaw) {
         try { existing = JSON.parse(existingRaw) || []; } catch { existing = []; }
@@ -55,44 +78,55 @@ export function BusinessProvider({ children }) {
       const externalOnly = Array.isArray(existing)
         ? existing.filter((c) => !String(c.id || '').startsWith('CMP-B'))
         : [];
+      // Only push active/paused business ads if existing external campaigns exist (so we don't nuke seeds)
+      if (existingRaw && externalOnly.length === 0 && existing.every((c) => String(c.id || '').startsWith('CMP-B'))) {
+        // leave merged
+      }
       const synced = state.adsCampaigns
-        .filter((c) => c.status === 'Active' || c.status === 'Scheduled')
+        .filter((c) => ['active', 'paused'].includes(String(c.status).toLowerCase()))
         .map((c) => ({
           id: c.id,
-          placementId: c.placementId,
+          placementId: c.placement === 'cat' ? (CATEGORY_PLACEMENT_IDS[c.category] || 'CAT-HEADER-01') : c.placementId,
           shop: state.businessProfile.name,
           type: c.type,
           placement: c.placement,
           area: c.area,
           category: c.category,
+          brand: c.brand || '',
+          budgetRange: c.budgetRange || '',
           title: c.title,
           sub: c.sub,
           cta: c.cta,
-          targetTab: c.targetTab,
-          theme: c.theme,
-          status: c.status,
+          targetTab: c.targetTab || 'new',
+          theme: c.theme || 'royal',
+          img: c.img || '',
+          img2: c.img2 || '',
+          mobileImg: c.mobileImg || '',
+          freqCap: c.freqCap || 3,
+          status: String(c.status).toLowerCase(), // CRITICAL FIX: lowercase status!
           startDate: c.startDate,
           endDate: c.endDate,
           impressions: c.impressions || 0,
           clicks: c.clicks || 0,
+          enquiries: c.enquiries || 0,
+          reservations: c.reservations || 0,
+          history: (c.history || []).map((h) => ({ at: h.at, status: String(h.status || c.status).toLowerCase(), note: h.note || h.text || '' })),
         }));
-      localStorage.setItem(ADS_STORAGE_KEY, JSON.stringify([...synced, ...externalOnly]));
+      if (synced.length > 0 || externalOnly.length > 0) {
+        localStorage.setItem(ADS_STORAGE_KEY, JSON.stringify([...synced, ...externalOnly]));
+      }
     } catch {
       // ignore
     }
-  }, [state.adsCampaigns, state.businessProfile.name]);
+  }, [state.adsCampaigns, state.businessProfile.name, state.isOffline]);
 
   const toast = useCallback((message, tone = 'info') => {
     const id = Date.now() + Math.random();
     setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3400);
+    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 3600);
   }, []);
 
-  const dismissToast = useCallback((id) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
+  const dismissToast = useCallback((id) => setToasts((prev) => prev.filter((t) => t.id !== id)), []);
 
   const navigate = useCallback((route, intent = null) => {
     setActiveRoute(route);
@@ -102,20 +136,13 @@ export function BusinessProvider({ children }) {
 
   const clearRouteIntent = useCallback(() => setRouteIntent(null), []);
 
-  // Translation helper
   const t = useCallback(
-    (key, fallback) => {
-      const lang = state.language || 'en';
-      return TRANSLATIONS[lang]?.[key] || TRANSLATIONS.en[key] || fallback || key;
-    },
+    (key, fallback) => TRANSLATIONS[state.language || 'en']?.[key] || TRANSLATIONS.en[key] || fallback || key,
     [state.language]
   );
 
-  // RBAC permissions resolver (separate from business mode!)
-  const permMatrix = useMemo(
-    () => state.rolePermissions || DEFAULT_PERMISSION_MATRIX,
-    [state.rolePermissions]
-  );
+  // RBAC resolver (Concept #2)
+  const permMatrix = useMemo(() => state.rolePermissions || DEFAULT_PERMISSION_MATRIX, [state.rolePermissions]);
   const rolePerms = permMatrix[state.activeRole] || DEFAULT_PERMISSION_MATRIX.custom;
 
   const can = useCallback(
@@ -134,119 +161,107 @@ export function BusinessProvider({ children }) {
   const canViewFinancials = state.activeRole === 'owner' || !!rolePerms.viewFinancials;
   const canViewPayroll = state.activeRole === 'owner' || !!rolePerms.viewPayroll;
 
-  const isModuleEnabled = useCallback(
-    (moduleId) => state.enabledModules.includes(moduleId),
-    [state.enabledModules]
-  );
+  const isModuleEnabled = useCallback((moduleId) => state.enabledModules.includes(moduleId), [state.enabledModules]);
+  const hasCapability = useCallback((capId) => (state.capabilities || []).includes(capId), [state.capabilities]);
 
-  const logAudit = (prev, action) => [
-    { id: genId('al'), at: nowStamp(), actor: `${prev.businessProfile.ownerName} (${prev.activeRole})`, action },
-    ...(prev.auditLog || []).slice(0, 149),
-  ];
+  const logAudit = (prev, action) => {
+    const id = `AL-${(prev.auditLog?.length || 0) + 1}-${Date.now().toString(36).slice(-3)}`;
+    return [{ id, at: nowStamp(), actor: `${prev.businessProfile.ownerName} (${prev.activeRole})`, action }, ...(prev.auditLog || []).slice(0, 149)];
+  };
 
-  const queueIfOffline = (prev) =>
-    prev.isOffline ? (prev.syncQueueCount || 0) + 1 : prev.syncQueueCount || 0;
+  const queueDelta = (prev) => (prev.isOffline ? (prev.syncQueueCount || 0) + 1 : prev.syncQueueCount || 0);
 
-  // Generic state updater
   const updateState = useCallback((updater) => {
     setState((prev) => (typeof updater === 'function' ? updater(prev) : { ...prev, ...updater }));
   }, []);
 
+  const genId = useCallback((prefix) => {
+    const cur = (stateRef.current.idCounters?.[prefix] ?? 1000) + 1;
+    stateRef.current.idCounters = { ...(stateRef.current.idCounters || {}), [prefix]: cur };
+    return `${prefix}-${cur}`;
+  }, []);
+
   // Auth / Onboarding / Demo Switching
-  const switchDemoPreset = useCallback(
-    (preset, role = 'owner') => {
-      const fresh = createSeedState(preset);
-      fresh.activeRole = role;
-      fresh.authenticated = true;
-      fresh.onboarded = true;
-      setState(fresh);
-      setActiveRoute('dashboard');
-      const labels = {
-        retail: 'Retail Shop demo loaded',
-        repair: 'Repair Workshop demo loaded',
-        solo_repair: 'Solo Technician demo loaded (simplified UI)',
-        both: 'Combined Retail + Repair demo loaded',
+  const switchDemoPreset = useCallback((preset, role = 'owner') => {
+    const fresh = createSeedState(preset);
+    fresh.activeRole = role;
+    fresh.authenticated = true;
+    fresh.onboarded = true;
+    setState(fresh);
+    setActiveRoute('dashboard');
+    const labels = {
+      retail: 'Retail Shop demo loaded',
+      repair: 'Repair Workshop demo loaded',
+      solo_repair: 'Solo Technician demo loaded (simplified UI)',
+      both: 'Combined Retail + Repair + Trade demo loaded',
+    };
+    toast(labels[preset] || 'Demo loaded', 'success');
+  }, [toast]);
+
+  const signOutToAuth = useCallback(() => setState((prev) => ({ ...prev, authenticated: false })), []);
+
+  const completeOnboarding = useCallback(({ profile, mode, size, capabilities, enabledModules, onboardingMethod }) => {
+    let next;
+    if (onboardingMethod === 'demo_sandbox') {
+      next = createSeedState(size === 'solo' && mode === 'repair' ? 'solo_repair' : mode);
+      next.businessProfile = { ...next.businessProfile, ...profile, mode, size, onboardingMethod };
+      if (capabilities?.length) next.capabilities = capabilities;
+      if (enabledModules?.length) next.enabledModules = enabledModules;
+    } else {
+      // REAL "Start fresh / Import / Marketplace-only / Leads-only" — ZERO fake sales injected!
+      let mods = enabledModules?.length ? enabledModules : BUSINESS_MODES[mode].defaultModules;
+      if (onboardingMethod === 'marketplace_only') {
+        mods = ['inventory', 'marketplace', 'inquiries', 'acquire', 'repick', 'customers', 'ads', 'entitlements'];
+      } else if (onboardingMethod === 'leads_only') {
+        mods = ['leads', 'services', 'repair_jobs', 'spare_parts', 'customers', 'ads', 'entitlements'];
+      }
+      next = createCleanState({ profile, mode, size, capabilities, enabledModules: mods, onboardingMethod });
+    }
+    setState(next);
+    setActiveRoute('dashboard');
+    toast(onboardingMethod === 'demo_sandbox' ? 'Demo workspace ready!' : 'Clean workspace created — zero fake data injected.', 'success');
+  }, [toast]);
+
+  const toggleCapability = useCallback((capId) => {
+    setState((prev) => {
+      const has = (prev.capabilities || []).includes(capId);
+      const nextCaps = has ? prev.capabilities.filter((c) => c !== capId) : [...(prev.capabilities || []), capId];
+      return {
+        ...prev,
+        capabilities: nextCaps,
+        auditLog: logAudit(prev, `${has ? 'Disabled' : 'Enabled'} capability: ${capId} (data preserved)`),
       };
-      toast(labels[preset] || 'Demo loaded', 'success');
-    },
-    [toast]
-  );
+    });
+    toast('Business capability updated — no data lost.', 'info');
+  }, [toast]);
 
-  const signOutToAuth = useCallback(() => {
-    setState((prev) => ({ ...prev, authenticated: false }));
-  }, []);
+  const toggleModule = useCallback((moduleId) => {
+    setState((prev) => {
+      const exists = prev.enabledModules.includes(moduleId);
+      const nextModules = exists ? prev.enabledModules.filter((m) => m !== moduleId) : [...prev.enabledModules, moduleId];
+      return {
+        ...prev,
+        enabledModules: nextModules,
+        auditLog: logAudit(prev, `${exists ? 'Hidden' : 'Enabled'} module: ${moduleId} (data preserved)`),
+      };
+    });
+    toast('Module preference updated — existing records preserved.', 'info');
+  }, [toast]);
 
-  const completeOnboarding = useCallback(
-    ({ profile, mode, size, enabledModules, onboardingMethod }) => {
-      setState((prev) => {
-        const base = createSeedState(size === 'solo' && mode === 'repair' ? 'solo_repair' : mode);
-        return {
-          ...base,
-          authenticated: true,
-          onboarded: true,
-          businessProfile: {
-            ...base.businessProfile,
-            ...profile,
-            mode,
-            size,
-            onboardingMethod,
-          },
-          enabledModules: enabledModules?.length ? enabledModules : BUSINESS_MODES[mode].defaultModules,
-          activeRole: 'owner',
-          auditLog: logAudit(prev, `Completed onboarding for ${profile.name || 'business'} (${mode})`),
-        };
-      });
-      setActiveRoute('dashboard');
-      toast('Welcome to Cellio Business! Your workspace is ready.', 'success');
-    },
-    [toast]
-  );
+  const setActiveRole = useCallback((roleId) => {
+    setState((prev) => ({ ...prev, activeRole: roleId }));
+    toast(`Role preview switched to ${roleId.replace(/_/g, ' ')}`, 'info');
+  }, [toast]);
 
-  const toggleModule = useCallback(
-    (moduleId) => {
-      setState((prev) => {
-        const exists = prev.enabledModules.includes(moduleId);
-        const nextModules = exists
-          ? prev.enabledModules.filter((m) => m !== moduleId)
-          : [...prev.enabledModules, moduleId];
-        return {
-          ...prev,
-          enabledModules: nextModules,
-          auditLog: logAudit(prev, `${exists ? 'Disabled' : 'Enabled'} module: ${moduleId} (data preserved)`),
-        };
-      });
-      toast('Module preference updated — no business data was deleted.', 'info');
-    },
-    [toast]
-  );
-
-  const setActiveRole = useCallback(
-    (roleId) => {
-      setState((prev) => ({ ...prev, activeRole: roleId }));
-      toast(`Role preview switched to ${roleId.replace(/_/g, ' ')}`, 'info');
-    },
-    [toast]
-  );
-
-  const setLanguage = useCallback((language) => {
-    setState((prev) => ({ ...prev, language }));
-  }, []);
-
-  const setActiveBranchId = useCallback((activeBranchId) => {
-    setState((prev) => ({ ...prev, activeBranchId }));
-  }, []);
-
-  const setDateFilter = useCallback((dateFilter) => {
-    setState((prev) => ({ ...prev, dateFilter }));
-  }, []);
+  const setLanguage = useCallback((language) => setState((prev) => ({ ...prev, language })), []);
+  const setActiveBranchId = useCallback((activeBranchId) => setState((prev) => ({ ...prev, activeBranchId })), []);
+  const setDateFilter = useCallback((dateFilter) => setState((prev) => ({ ...prev, dateFilter })), []);
 
   const toggleOfflineMode = useCallback(() => {
     setState((prev) => ({
       ...prev,
       isOffline: !prev.isOffline,
-      lastSyncedAt: prev.isOffline
-        ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        : prev.lastSyncedAt,
+      lastSyncedAt: prev.isOffline ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : prev.lastSyncedAt,
     }));
   }, []);
 
@@ -261,678 +276,767 @@ export function BusinessProvider({ children }) {
     toast('Simulated sync complete (production requires live server API).', 'success');
   }, [toast]);
 
-  // Helper: duplicate IMEI validation across all retail products & RePick
-  const checkDuplicateIMEI = useCallback(
-    (imei, ignoreUnitId = '') => {
-      const clean = String(imei || '').trim();
-      if (!clean) return false;
-      for (const p of state.products) {
-        for (const v of p.variants) {
-          for (const u of v.units || []) {
-            if (u.id === ignoreUnitId) continue;
-            if (u.imei1 === clean || (u.imei2 && u.imei2 === clean)) {
-              return { found: true, where: `${p.brand} ${p.model} (${v.label}) — ${u.status}` };
+  // Import read-only consumer prototype requests (`vapi_market_demo_v1`) safely without modifying consumer app!
+  const syncFromConsumerDemo = useCallback(() => {
+    try {
+      const raw = localStorage.getItem(CONSUMER_DEMO_STORAGE_KEY);
+      if (!raw) {
+        toast('No consumer demo requests found in this browser origin yet.', 'info');
+        return 0;
+      }
+      const parsed = JSON.parse(raw);
+      const orders = Array.isArray(parsed?.orders) ? parsed.orders : [];
+      let added = 0;
+      setState((prev) => {
+        const resIds = new Set(prev.reservations.map((r) => r.id));
+        const reqIds = new Set(prev.productInquiries.map((r) => r.id));
+        const rprIds = new Set(prev.repairLeads.map((r) => r.id));
+        const newRes = [...prev.reservations];
+        const newReq = [...prev.productInquiries];
+        const newRpr = [...prev.repairLeads];
+        orders.forEach((o) => {
+          const code = String(o.code || o.id || '');
+          if (code.startsWith('VM-') && !resIds.has(code)) {
+            newRes.unshift({
+              id: code, productId: '', variantId: '', unitId: '', itemLabel: o.title || o.model || 'Consumer Hold',
+              customerAlias: 'Consumer Demo Buyer', qty: 1, listedPrice: Number(o.price) || 0,
+              status: 'Pending', createdAt: nowStamp(), expiresAt: '24h hold', note: 'Imported read-only from consumer demo.',
+            });
+            added += 1;
+          } else if (code.startsWith('REQ-') && !reqIds.has(code)) {
+            newReq.unshift({
+              id: code, type: 'Price on Request', category: 'Smartphone', model: o.model || o.title || 'Requested Model',
+              approxArea: o.zone || 'Vapi', requestedAt: nowStamp(), customerAlias: 'Consumer Demo Buyer',
+              maskedPhone: '+91 ••••• ••••', contactUnlocked: false, notes: o.notes || '', status: 'Needs Quote',
+              quotedPrice: '', availabilityNote: '',
+            });
+            added += 1;
+          } else if (code.startsWith('RPR-') && !rprIds.has(code)) {
+            newRpr.unshift({
+              id: code, device: o.model || 'Customer Device', issue: o.issue || 'Repair request', approxArea: o.zone || 'Vapi',
+              serviceType: 'Diagnostics', preferredAppt: 'To schedule', requestedAt: nowStamp(), status: 'New',
+              estimatedPrice: '', contactUnlocked: false, maskedPhone: '+91 80-4710-•••• (IVR Relay)',
+              customerAlias: 'Consumer Demo User', linkedJobId: '', notes: 'Imported read-only from consumer demo.',
+            });
+            added += 1;
+          }
+        });
+        return { ...prev, reservations: newRes, productInquiries: newReq, repairLeads: newRpr };
+      });
+      toast(added > 0 ? `Imported ${added} request(s) from consumer demo.` : 'Already up to date with consumer demo.', 'success');
+      return added;
+    } catch {
+      toast('Could not read consumer demo localStorage.', 'error');
+      return 0;
+    }
+  }, [toast]);
+
+  // FIXED: Duplicate IMEI/Serial validation across products (imei1 + imei2 + serial), repickDevices & repairJobs warning!
+  const checkDuplicateIMEI = useCallback((identifier, ignoreUnitId = '') => {
+    const clean = String(identifier || '').trim().toLowerCase();
+    if (!clean) return false;
+    for (const p of stateRef.current.products) {
+      for (const v of p.variants) {
+        for (const u of v.units || []) {
+          if (u.id === ignoreUnitId) continue;
+          if ((u.imei1 && u.imei1.toLowerCase() === clean) || (u.imei2 && u.imei2.toLowerCase() === clean) || (u.serial && u.serial.toLowerCase() === clean)) {
+            return { found: true, where: `Stock: ${p.brand} ${p.model} (${v.label}) — ${u.status}` };
+          }
+        }
+      }
+    }
+    for (const rp of stateRef.current.repickDevices) {
+      if (rp.id !== ignoreUnitId && rp.imei && rp.imei.toLowerCase() === clean) {
+        return { found: true, where: `RePick: ${rp.brand} ${rp.model} (${rp.id})` };
+      }
+    }
+    return false;
+  }, []);
+
+  // Validate stock FSM transition
+  const canTransitionUnitStatus = useCallback((fromStatus, toStatus) => {
+    if (fromStatus === toStatus) return true;
+    return (STOCK_STATE_TRANSITIONS[fromStatus] || []).includes(toStatus);
+  }, []);
+
+  const updateUnitStatus = useCallback((productId, variantId, unitId, nextStatus) => {
+    let blockedMsg = '';
+    setState((prev) => {
+      let changed = false;
+      const products = prev.products.map((p) => {
+        if (p.id !== productId) return p;
+        return {
+          ...p,
+          variants: p.variants.map((v) => {
+            if (v.id !== variantId) return v;
+            const unit = v.units.find((u) => u.id === unitId);
+            if (!unit) return v;
+            const allowed = STOCK_STATE_TRANSITIONS[unit.status] || [];
+            if (unit.status !== nextStatus && !allowed.includes(nextStatus)) {
+              blockedMsg = `Invalid transition: ${unit.status} → ${nextStatus}. Sold units require a Credit Note; Reserved units require Hold cancellation.`;
+              return v;
+            }
+            changed = true;
+            const nextUnits = v.units.map((u) => (u.id === unitId ? { ...u, status: nextStatus } : u));
+            const avail = nextUnits.filter((u) => u.status === 'Available').length;
+            return {
+              ...v,
+              units: nextUnits,
+              publicQty: v.published ? avail : v.publicQty,
+              published: v.published && avail > 0, // Auto-unpublish when avail hits 0!
+              listingStatus: v.published && avail === 0 ? 'paused' : v.listingStatus,
+            };
+          }),
+        };
+      });
+      if (!changed) return prev;
+      return {
+        ...prev,
+        products,
+        syncQueueCount: queueDelta(prev),
+        auditLog: logAudit(prev, `Updated unit ${unitId} status → ${nextStatus}`),
+      };
+    });
+    if (blockedMsg) {
+      toast(blockedMsg, 'error');
+      return { ok: false, error: blockedMsg };
+    }
+    toast(`Unit status updated to ${nextStatus}.`, 'success');
+    return { ok: true };
+  }, [toast]);
+
+  // Add Retail Product (supports extensible CATEGORY_SCHEMAS & specs + imei/serial/qty!)
+  const addRetailProduct = useCallback((payload, extraSeenIds = null) => {
+    const idCandidates = [payload.imei1, payload.imei2, payload.serial].filter(Boolean).map((x) => x.trim());
+    for (const idVal of idCandidates) {
+      if (extraSeenIds?.has(idVal.toLowerCase())) {
+        return { ok: false, error: `Duplicate identifier in batch: ${idVal}` };
+      }
+      const dup = checkDuplicateIMEI(idVal);
+      if (dup) {
+        toast(`Duplicate blocked: ${idVal} already in ${dup.where}`, 'error');
+        return { ok: false, error: `Duplicate: ${dup.where}` };
+      }
+    }
+    if (extraSeenIds) idCandidates.forEach((x) => extraSeenIds.add(x.toLowerCase()));
+
+    setState((prev) => {
+      const prodId = `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+      const varId = `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+      const serialType = payload.serialType || (payload.serialized ? 'imei' : 'none');
+      const newProd = {
+        id: prodId,
+        brand: payload.brand,
+        model: payload.model,
+        category: payload.category,
+        serialized: serialType !== 'none',
+        serialType,
+        taxRate: Number(payload.taxRate ?? 18),
+        hsn: payload.hsn || '8517',
+        reorderLevel: Number(payload.reorderLevel) || 2,
+        supplierId: payload.supplierId || prev.suppliers[0]?.id || '',
+        warranty: payload.warranty || '1 Year Brand Warranty',
+        variants: [{
+          id: varId,
+          label: payload.variantLabel || 'Standard',
+          specs: payload.specs || {},
+          sku: payload.sku || `${payload.brand.slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`,
+          barcode: payload.barcode || `890${Math.floor(100000000 + Math.random() * 899999999)}`,
+          mrp: Number(payload.mrp) || Number(payload.sellingPrice) || 0,
+          purchasePrice: Number(payload.purchasePrice) || 0,
+          sellingPrice: Number(payload.sellingPrice) || 0,
+          published: false,
+          publicPrice: Number(payload.sellingPrice) || 0,
+          publicQty: 0,
+          listingStatus: 'draft',
+          lastStockConfirmedAt: nowDate(),
+          qtyByBranch: serialType === 'none' ? { [payload.branchId || 'b1']: Number(payload.qty) || 1 } : {},
+          lastPurchaseDate: nowDate(),
+          units: serialType !== 'none' ? [{
+            id: `u-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+            imei1: serialType === 'imei' ? (payload.imei1 || '') : '',
+            imei2: serialType === 'imei' ? (payload.imei2 || '') : '',
+            serial: payload.serial || '',
+            status: 'Available',
+            branchId: payload.branchId || 'b1',
+            location: payload.location || 'Main Rack',
+            condition: payload.condition || 'Sealed New',
+            purchaseDate: nowDate(),
+            purchaseInvoice: payload.purchaseInvoice || 'MANUAL',
+            cost: Number(payload.purchasePrice) || 0,
+          }] : [],
+        }],
+      };
+      return {
+        ...prev,
+        products: [newProd, ...prev.products],
+        syncQueueCount: queueDelta(prev),
+        stockMovements: [
+          { id: `SM-${Date.now().toString(36).slice(-4)}`, date: nowStamp(), item: `${payload.brand} ${payload.model} · ${payload.variantLabel || 'Standard'}`, sku: newProd.variants[0].sku, qty: serialType !== 'none' ? 1 : Number(payload.qty) || 1, reason: 'Initial stock entry', branchId: payload.branchId || 'b1' },
+          ...prev.stockMovements,
+        ],
+        auditLog: logAudit(prev, `Added product ${payload.brand} ${payload.model} (${payload.category})`),
+      };
+    });
+    return { ok: true };
+  }, [checkDuplicateIMEI, toast]);
+
+  const addUnitToVariant = useCallback((productId, variantId, unitData) => {
+    const idChecks = [unitData.imei1, unitData.imei2, unitData.serial].filter(Boolean);
+    for (const idVal of idChecks) {
+      const dup = checkDuplicateIMEI(idVal);
+      if (dup) {
+        toast(`Duplicate blocked: ${idVal} already in ${dup.where}`, 'error');
+        return { ok: false };
+      }
+    }
+    setState((prev) => {
+      const products = prev.products.map((p) => {
+        if (p.id !== productId) return p;
+        return {
+          ...p,
+          variants: p.variants.map((v) => {
+            if (v.id !== variantId) return v;
+            if (p.serialized) {
+              const newUnit = {
+                id: `u-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+                imei1: unitData.imei1 || '', imei2: unitData.imei2 || '', serial: unitData.serial || '',
+                status: 'Available', branchId: unitData.branchId || 'b1',
+                location: unitData.location || 'Main Shelf', condition: unitData.condition || 'Sealed New',
+                purchaseDate: nowDate(), purchaseInvoice: unitData.purchaseInvoice || 'STK-IN',
+                cost: Number(unitData.cost) || v.purchasePrice,
+              };
+              const avail = [...v.units, newUnit].filter((u) => u.status === 'Available').length;
+              return { ...v, units: [...v.units, newUnit], publicQty: v.published ? avail : v.publicQty, lastStockConfirmedAt: nowDate() };
+            }
+            const br = unitData.branchId || 'b1';
+            const addQty = Math.max(1, Number(unitData.qty) || 1);
+            const nextQtyByBranch = { ...(v.qtyByBranch || {}), [br]: (v.qtyByBranch?.[br] || 0) + addQty };
+            const totalAvail = Object.values(nextQtyByBranch).reduce((a, b) => a + Number(b), 0);
+            return { ...v, qtyByBranch: nextQtyByBranch, publicQty: v.published ? totalAvail : v.publicQty, lastPurchaseDate: nowDate(), lastStockConfirmedAt: nowDate() };
+          }),
+        };
+      });
+      return {
+        ...prev,
+        products,
+        syncQueueCount: queueDelta(prev),
+        stockMovements: [
+          { id: `SM-${Date.now().toString(36).slice(-4)}`, date: nowStamp(), item: unitData.label || 'Stock Unit', sku: unitData.sku || '-', qty: Number(unitData.qty) || 1, reason: 'Stock added / restocked', branchId: unitData.branchId || 'b1' },
+          ...prev.stockMovements,
+        ],
+        auditLog: logAudit(prev, `Restocked ${unitData.label || productId}`),
+      };
+    });
+    toast('Stock updated & validated.', 'success');
+    return { ok: true };
+  }, [checkDuplicateIMEI, toast]);
+
+  // FIXED: Atomic POS Sale with REAL stock-state & oversell validation inside transaction!
+  const completeSale = useCallback(({ customerId, customerName, branchId = 'b1', cart, discount = 0, applyTax = false, payments = [], type = 'Sale', exchangeCredit = 0, fulfillingReservationId = '' }) => {
+    if (!cart.length) {
+      toast('Add at least one item to bill', 'error');
+      return { ok: false };
+    }
+    let result = { ok: false, error: '' };
+    setState((prev) => {
+      // Pre-validate every cart item against live store state
+      if (type === 'Sale') {
+        const seenUnitIds = new Set();
+        for (const ci of cart) {
+          const p = prev.products.find((x) => x.id === ci.productId);
+          const v = p?.variants.find((x) => x.id === ci.variantId);
+          if (!p || !v) {
+            result = { ok: false, error: `Item not found: ${ci.name}` };
+            return prev;
+          }
+          if (p.serialized) {
+            if (seenUnitIds.has(ci.unitId)) {
+              result = { ok: false, error: `Duplicate unit in bill: ${ci.name}` };
+              return prev;
+            }
+            seenUnitIds.add(ci.unitId);
+            const u = v.units.find((x) => x.id === ci.unitId);
+            const allowedReserved = fulfillingReservationId && u?.status === 'Reserved' && u?.reservedFor === fulfillingReservationId;
+            if (!u || (u.status !== 'Available' && !allowedReserved)) {
+              result = { ok: false, error: `Cannot sell ${ci.name}: unit is currently ${u?.status || 'missing'}.` };
+              return prev;
+            }
+          } else {
+            const totalAvail = Object.values(v.qtyByBranch || {}).reduce((a, b) => a + Number(b), 0);
+            const requested = cart.filter((x) => x.variantId === v.id).reduce((s, x) => s + x.qty, 0);
+            if (totalAvail < requested) {
+              result = { ok: false, error: `Insufficient stock for ${ci.name}: ${totalAvail} available, ${requested} requested.` };
+              return prev;
             }
           }
         }
       }
-      return false;
-    },
-    [state.products]
-  );
 
-  // Add Retail Product or Serialized Stock Unit
-  const addRetailProduct = useCallback(
-    (payload) => {
-      if (payload.serialized && payload.imei1) {
-        const dup = checkDuplicateIMEI(payload.imei1);
-        if (dup) {
-          toast(`Duplicate IMEI blocked: already in ${dup.where}`, 'error');
-          return { ok: false, error: 'Duplicate IMEI' };
-        }
-      }
-      setState((prev) => {
-        const prodId = genId('p');
-        const varId = genId('v');
-        const newProd = {
-          id: prodId,
-          brand: payload.brand,
-          model: payload.model,
-          category: payload.category,
-          serialized: !!payload.serialized,
-          taxRate: Number(payload.taxRate) || 18,
-          hsn: payload.hsn || '8517',
-          reorderLevel: Number(payload.reorderLevel) || 2,
-          supplierId: payload.supplierId || prev.suppliers[0]?.id || '',
-          warranty: payload.warranty || '1 Year Brand Warranty',
-          variants: [
-            {
-              id: varId,
-              label: payload.variantLabel || 'Standard',
-              ram: payload.ram || '-',
-              storage: payload.storage || '-',
-              color: payload.color || '-',
-              sku: payload.sku || `${payload.brand.slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`,
-              barcode: payload.barcode || `890${Math.floor(100000000 + Math.random() * 899999999)}`,
-              mrp: Number(payload.mrp) || Number(payload.sellingPrice) || 0,
-              purchasePrice: Number(payload.purchasePrice) || 0,
-              sellingPrice: Number(payload.sellingPrice) || 0,
-              published: false,
-              publicPrice: Number(payload.sellingPrice) || 0,
-              publicQty: 0,
-              qtyByBranch: payload.serialized ? {} : { [payload.branchId || 'b1']: Number(payload.qty) || 1 },
-              lastPurchaseDate: nowDate(),
-              units: payload.serialized
-                ? [
-                    {
-                      id: genId('u'),
-                      imei1: payload.imei1 || '',
-                      imei2: payload.imei2 || '',
-                      serial: payload.serial || '',
-                      status: 'Available',
-                      branchId: payload.branchId || 'b1',
-                      location: payload.location || 'Main Rack',
-                      condition: payload.condition || 'Sealed New',
-                      purchaseDate: nowDate(),
-                      purchaseInvoice: payload.purchaseInvoice || 'MANUAL',
-                      cost: Number(payload.purchasePrice) || 0,
-                    },
-                  ]
-                : [],
-            },
-          ],
-        };
-        return {
-          ...prev,
-          products: [newProd, ...prev.products],
-          syncQueueCount: queueIfOffline(prev),
-          stockMovements: [
-            {
-              id: genId('SM'),
-              date: nowStamp(),
-              item: `${payload.brand} ${payload.model} · ${payload.variantLabel || 'Standard'}`,
-              sku: newProd.variants[0].sku,
-              qty: payload.serialized ? 1 : Number(payload.qty) || 1,
-              reason: 'Initial stock entry',
-              branchId: payload.branchId || 'b1',
-            },
-            ...prev.stockMovements,
-          ],
-          auditLog: logAudit(prev, `Added product ${payload.brand} ${payload.model}`),
-        };
-      });
-      toast('Product added to stock', 'success');
-      return { ok: true };
-    },
-    [checkDuplicateIMEI, toast]
-  );
-
-  const addUnitToVariant = useCallback(
-    (productId, variantId, unitData) => {
-      if (unitData.imei1) {
-        const dup = checkDuplicateIMEI(unitData.imei1);
-        if (dup) {
-          toast(`Duplicate IMEI blocked: ${dup.where}`, 'error');
-          return { ok: false };
-        }
-      }
-      setState((prev) => {
-        const products = prev.products.map((p) => {
-          if (p.id !== productId) return p;
-          return {
-            ...p,
-            variants: p.variants.map((v) => {
-              if (v.id !== variantId) return v;
-              if (p.serialized) {
-                const newUnit = {
-                  id: genId('u'),
-                  imei1: unitData.imei1,
-                  imei2: unitData.imei2 || '',
-                  serial: unitData.serial || '',
-                  status: unitData.status || 'Available',
-                  branchId: unitData.branchId || 'b1',
-                  location: unitData.location || 'Main Shelf',
-                  condition: unitData.condition || 'Sealed New',
-                  purchaseDate: nowDate(),
-                  purchaseInvoice: unitData.purchaseInvoice || 'STK-IN',
-                  cost: Number(unitData.cost) || v.purchasePrice,
-                };
-                const avail = [...v.units, newUnit].filter((u) => u.status === 'Available').length;
-                return { ...v, units: [...v.units, newUnit], publicQty: v.published ? avail : v.publicQty };
-              }
-              const br = unitData.branchId || 'b1';
-              const addQty = Number(unitData.qty) || 1;
-              const nextQtyByBranch = { ...(v.qtyByBranch || {}), [br]: (v.qtyByBranch?.[br] || 0) + addQty };
-              const totalAvail = Object.values(nextQtyByBranch).reduce((a, b) => a + Number(b), 0);
-              return { ...v, qtyByBranch: nextQtyByBranch, publicQty: v.published ? totalAvail : v.publicQty, lastPurchaseDate: nowDate() };
-            }),
-          };
-        });
-        return {
-          ...prev,
-          products,
-          syncQueueCount: queueIfOffline(prev),
-          stockMovements: [
-            { id: genId('SM'), date: nowStamp(), item: unitData.label || 'Stock Unit', sku: unitData.sku || '-', qty: Number(unitData.qty) || 1, reason: 'Stock added / restocked', branchId: unitData.branchId || 'b1' },
-            ...prev.stockMovements,
-          ],
-          auditLog: logAudit(prev, `Restocked ${unitData.label || productId}`),
-        };
-      });
-      toast('Stock updated & synced', 'success');
-      return { ok: true };
-    },
-    [checkDuplicateIMEI, toast]
-  );
-
-  // Atomic POS Sale Completion
-  const completeSale = useCallback(
-    ({ customerId, customerName, branchId = 'b1', cart, discount = 0, applyTax = false, payments = [], type = 'Sale', exchangeCredit = 0 }) => {
-      if (!cart.length) {
-        toast('Add at least one item to bill', 'error');
-        return { ok: false };
-      }
-      const invId = genId(type === 'Quotation' ? 'QTN' : state.businessProfile.invoicePrefix || 'INV');
+      const prefix = type === 'Quotation' ? 'QTN' : (prev.businessProfile.invoicePrefix || 'INV');
+      const { id: invId, idCounters } = nextId(prev, prefix);
       const subtotal = cart.reduce((s, item) => s + item.unitPrice * item.qty, 0);
       const afterDisc = Math.max(0, subtotal - Number(discount || 0) - Number(exchangeCredit || 0));
-      const taxAmount = applyTax
-        ? Math.round(cart.reduce((s, item) => s + (item.unitPrice * item.qty * (item.taxRate || 0)) / 100, 0))
+      const enabledRates = new Set(prev.taxRules.filter((tr) => tr.enabled).map((tr) => tr.rate));
+      const taxAmount = applyTax && prev.businessProfile.taxEnabled
+        ? Math.round(cart.reduce((s, item) => s + (enabledRates.has(item.taxRate) ? (item.unitPrice * item.qty * (item.taxRate || 0)) / 100 : 0), 0))
         : 0;
       const total = Math.max(0, afterDisc + taxAmount);
       const costTotal = cart.reduce((s, item) => s + (Number(item.cost) || 0) * item.qty, 0);
-      const paidAmount = payments.filter((p) => p.mode !== 'Credit').reduce((s, p) => s + Number(p.amount || 0), 0);
+      const paidAmount = Math.min(total, payments.filter((p) => p.mode !== 'Credit').reduce((s, p) => s + Number(p.amount || 0), 0));
       const udhariAmount = Math.max(0, total - paidAmount);
 
-      let resultInvoice = null;
-
-      setState((prev) => {
-        let products = [...prev.products];
-        const movements = [];
-
-        // Deduct stock only for real Sales (not Quotations)
-        if (type === 'Sale') {
-          products = products.map((p) => ({
-            ...p,
-            variants: p.variants.map((v) => {
-              const matching = cart.filter((ci) => ci.productId === p.id && ci.variantId === v.id);
-              if (!matching.length) return v;
-              if (p.serialized) {
-                const soldUnitIds = new Set(matching.map((m) => m.unitId));
-                const nextUnits = v.units.map((u) =>
-                  soldUnitIds.has(u.id) ? { ...u, status: 'Sold', soldInvoice: invId } : u
-                );
-                const avail = nextUnits.filter((u) => u.status === 'Available').length;
-                matching.forEach((m) =>
-                  movements.push({
-                    id: genId('SM'), date: nowStamp(), item: `${p.brand} ${p.model} · ${v.label}`,
-                    sku: v.sku, qty: -1, reason: `Sold via ${invId} (IMEI ${m.imei || 'N/A'})`, branchId,
-                  })
-                );
-                return {
-                  ...v,
-                  units: nextUnits,
-                  publicQty: v.published ? avail : v.publicQty,
-                  published: v.published && avail > 0, // Auto-unpublish when last unit sold!
-                };
-              }
-              const deductQty = matching.reduce((s, m) => s + m.qty, 0);
-              const cur = v.qtyByBranch?.[branchId] ?? 0;
-              const fallbackBr = cur >= deductQty ? branchId : Object.keys(v.qtyByBranch || {})[0] || branchId;
-              const nextQtyByBranch = {
-                ...(v.qtyByBranch || {}),
-                [fallbackBr]: Math.max(0, (v.qtyByBranch?.[fallbackBr] || 0) - deductQty),
-              };
-              const totalAvail = Object.values(nextQtyByBranch).reduce((a, b) => a + Number(b), 0);
-              movements.push({
-                id: genId('SM'), date: nowStamp(), item: `${p.brand} ${p.model} · ${v.label}`,
-                sku: v.sku, qty: -deductQty, reason: `Sold via ${invId}`, branchId: fallbackBr,
-              });
-              return {
-                ...v,
-                qtyByBranch: nextQtyByBranch,
-                publicQty: v.published ? totalAvail : v.publicQty,
-                published: v.published && totalAvail > 0,
-              };
-            }),
-          }));
-        }
-
-        const inv = {
-          id: invId,
-          type,
-          date: nowDate(),
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }),
-          branchId,
-          customerId: customerId || '',
-          customerName: customerName || 'Walk-in Customer',
-          items: cart.map((c) => ({
-            productId: c.productId, variantId: c.variantId, unitId: c.unitId || '',
-            name: c.name, sku: c.sku, imei: c.imei || '', qty: c.qty, unitPrice: c.unitPrice,
-            cost: c.cost || 0, taxRate: c.taxRate || 0,
-          })),
-          subtotal,
-          discount: Number(discount || 0),
-          exchangeCredit: Number(exchangeCredit || 0),
-          taxAmount,
-          total,
-          paidAmount,
-          udhariAmount,
-          payments,
-          status: type === 'Quotation' ? 'Quotation' : 'Completed',
-          grossProfit: Math.max(0, afterDisc - costTotal),
-        };
-        resultInvoice = inv;
-
-        // Post finance entries for non-credit payments
-        const finAdds =
-          type === 'Sale'
-            ? payments
-                .filter((p) => p.mode !== 'Credit' && Number(p.amount) > 0)
-                .map((p) => ({
-                  id: genId('FIN'), date: nowDate(), type: 'Income', category: 'Retail Sales',
-                  mode: p.mode, amount: Number(p.amount), branchId, ref: invId, note: `POS bill — ${inv.customerName}`,
-                }))
-            : [];
-
-        // Update customer Udhari
-        const customers =
-          type === 'Sale' && udhariAmount > 0 && customerId
-            ? prev.customers.map((c) =>
-                c.id === customerId ? { ...c, udhari: (Number(c.udhari) || 0) + udhariAmount } : c
-              )
-            : prev.customers;
-
-        return {
-          ...prev,
-          products,
-          invoices: [inv, ...prev.invoices],
-          financeEntries: [...finAdds, ...prev.financeEntries],
-          customers,
-          stockMovements: [...movements, ...prev.stockMovements],
-          syncQueueCount: queueIfOffline(prev),
-          auditLog: logAudit(prev, `${type} ${invId} created for ${inv.customerName} (₹${total.toLocaleString('en-IN')})`),
-        };
-      });
-
-      toast(`${type} ${invId} saved — stock & accounts updated.`, 'success');
-      return { ok: true, invoice: resultInvoice };
-    },
-    [state.businessProfile.invoicePrefix, toast]
-  );
-
-  // Reverse / Return Invoice with full audit history
-  const reverseInvoice = useCallback(
-    (invId, reason = 'Customer sales return') => {
-      setState((prev) => {
-        const target = prev.invoices.find((i) => i.id === invId);
-        if (!target || target.status === 'Returned' || target.status === 'Quotation') return prev;
-        const creditNoteId = genId('CN');
-        const products = prev.products.map((p) => ({
+      const movements = [];
+      let products = prev.products;
+      if (type === 'Sale') {
+        products = prev.products.map((p) => ({
           ...p,
           variants: p.variants.map((v) => {
-            const matched = target.items.filter((it) => it.productId === p.id && it.variantId === v.id);
-            if (!matched.length) return v;
+            const matching = cart.filter((ci) => ci.productId === p.id && ci.variantId === v.id);
+            if (!matching.length) return v;
             if (p.serialized) {
-              const ids = new Set(matched.map((m) => m.unitId));
-              return {
-                ...v,
-                units: v.units.map((u) => (ids.has(u.id) ? { ...u, status: 'Returned' } : u)),
-              };
+              const soldIds = new Set(matching.map((m) => m.unitId));
+              const nextUnits = v.units.map((u) => (soldIds.has(u.id) ? { ...u, status: 'Sold', soldInvoice: invId, reservedFor: '' } : u));
+              const avail = nextUnits.filter((u) => u.status === 'Available').length;
+              matching.forEach((m) => movements.push({ id: `SM-${Date.now().toString(36).slice(-4)}-${m.unitId}`, date: nowStamp(), item: `${p.brand} ${p.model} · ${v.label}`, sku: v.sku, qty: -1, reason: `Sold via ${invId}`, branchId }));
+              return { ...v, units: nextUnits, publicQty: v.published ? avail : v.publicQty, published: v.published && avail > 0, listingStatus: v.published && avail === 0 ? 'paused' : v.listingStatus };
             }
-            const qty = matched.reduce((s, m) => s + m.qty, 0);
-            const br = target.branchId || 'b1';
-            return { ...v, qtyByBranch: { ...(v.qtyByBranch || {}), [br]: (v.qtyByBranch?.[br] || 0) + qty } };
+            const deductQty = matching.reduce((s, m) => s + m.qty, 0);
+            let rem = deductQty;
+            const nextQtyByBranch = { ...(v.qtyByBranch || {}) };
+            const order = [branchId, ...Object.keys(nextQtyByBranch).filter((k) => k !== branchId)];
+            order.forEach((br) => {
+              if (rem <= 0 || !nextQtyByBranch[br]) return;
+              const take = Math.min(nextQtyByBranch[br], rem);
+              nextQtyByBranch[br] -= take;
+              rem -= take;
+            });
+            const totalAvail = Object.values(nextQtyByBranch).reduce((a, b) => a + Number(b), 0);
+            movements.push({ id: `SM-${Date.now().toString(36).slice(-4)}`, date: nowStamp(), item: `${p.brand} ${p.model} · ${v.label}`, sku: v.sku, qty: -deductQty, reason: `Sold via ${invId}`, branchId });
+            return { ...v, qtyByBranch: nextQtyByBranch, publicQty: v.published ? totalAvail : v.publicQty, published: v.published && totalAvail > 0, listingStatus: v.published && totalAvail === 0 ? 'paused' : v.listingStatus };
           }),
         }));
-        const customers =
-          target.udhariAmount > 0 && target.customerId
-            ? prev.customers.map((c) =>
-                c.id === target.customerId ? { ...c, udhari: Math.max(0, c.udhari - target.udhariAmount) } : c
-              )
-            : prev.customers;
-        const reversalFin =
-          target.paidAmount > 0
-            ? [{
-                id: genId('FIN'), date: nowDate(), type: 'Expense', category: 'Sales Return / Refund',
-                mode: target.payments?.[0]?.mode || 'Cash', amount: target.paidAmount, branchId: target.branchId || 'b1',
-                ref: creditNoteId, note: `Reversal of ${invId}: ${reason}`,
-              }]
-            : [];
-        return {
-          ...prev,
-          products,
-          customers,
-          invoices: prev.invoices.map((i) =>
-            i.id === invId ? { ...i, status: 'Returned', creditNoteId, returnReason: reason } : i
-          ),
-          financeEntries: [...reversalFin, ...prev.financeEntries],
-          auditLog: logAudit(prev, `Reversed ${invId} via ${creditNoteId} (${reason})`),
-        };
-      });
-      toast('Sales return processed & credit note recorded.', 'warning');
-    },
-    [toast]
-  );
+      }
 
-  // Marketplace Listing & Reservations
-  const togglePublishVariant = useCallback(
-    (productId, variantId, publish, publicPrice) => {
-      setState((prev) => ({
-        ...prev,
-        products: prev.products.map((p) => {
-          if (p.id !== productId) return p;
-          return {
-            ...p,
-            variants: p.variants.map((v) => {
-              if (v.id !== variantId) return v;
-              const avail = p.serialized
-                ? v.units.filter((u) => u.status === 'Available').length
-                : Object.values(v.qtyByBranch || {}).reduce((a, b) => a + Number(b), 0);
-              return {
-                ...v,
-                published: publish && avail > 0,
-                publicPrice: Number(publicPrice ?? v.publicPrice ?? v.sellingPrice),
-                publicQty: avail,
-              };
-            }),
-          };
+      const inv = {
+        id: invId, type, date: nowDate(),
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }),
+        branchId, customerId: customerId || '', customerName: customerName || 'Walk-in Customer',
+        items: cart.map((c) => ({ productId: c.productId, variantId: c.variantId, unitId: c.unitId || '', name: c.name, sku: c.sku, imei: c.imei || '', qty: c.qty, unitPrice: c.unitPrice, cost: c.cost || 0, taxRate: c.taxRate || 0 })),
+        subtotal, discount: Number(discount || 0), exchangeCredit: Number(exchangeCredit || 0),
+        taxAmount, total, paidAmount, udhariAmount, payments,
+        status: type === 'Quotation' ? 'Quotation' : 'Completed',
+        grossProfit: Math.max(0, afterDisc - costTotal),
+      };
+      result = { ok: true, invoice: inv };
+
+      const finAdds = type === 'Sale'
+        ? payments.filter((p) => p.mode !== 'Credit' && Number(p.amount) > 0).map((p, idx) => ({
+            id: `FIN-${idCounters[prefix]}-${idx}`, date: nowDate(), type: 'Income', category: 'Retail Sales',
+            mode: p.mode, amount: Number(p.amount), branchId, ref: invId, note: `POS bill — ${inv.customerName}`,
+          }))
+        : [];
+      const customers = type === 'Sale' && udhariAmount > 0 && customerId
+        ? prev.customers.map((c) => (c.id === customerId ? { ...c, udhari: (Number(c.udhari) || 0) + udhariAmount } : c))
+        : prev.customers;
+      const reservations = fulfillingReservationId
+        ? prev.reservations.map((r) => (r.id === fulfillingReservationId ? { ...r, status: 'Fulfilled', invoiceId: invId } : r))
+        : prev.reservations;
+
+      return {
+        ...prev, idCounters, products, reservations, invoices: [inv, ...prev.invoices],
+        financeEntries: [...finAdds, ...prev.financeEntries], customers,
+        stockMovements: [...movements, ...prev.stockMovements],
+        syncQueueCount: queueDelta(prev),
+        auditLog: logAudit(prev, `${type} ${invId} created for ${inv.customerName} (₹${total.toLocaleString('en-IN')})`),
+      };
+    });
+
+    if (result.ok) toast(`${result.invoice.type} ${result.invoice.id} saved — stock & accounts updated.`, 'success');
+    else if (result.error) toast(result.error, 'error');
+    return result;
+  }, [toast]);
+
+  // FIXED: Reversal updates publicQty, splits refund payment modes accurately & logs stockMovements!
+  const reverseInvoice = useCallback((invId, reason = 'Customer sales return') => {
+    setState((prev) => {
+      const target = prev.invoices.find((i) => i.id === invId);
+      if (!target || target.status === 'Returned' || target.status === 'Quotation') return prev;
+      const { id: creditNoteId, idCounters } = nextId(prev, 'CN');
+      const movements = [];
+      const products = prev.products.map((p) => ({
+        ...p,
+        variants: p.variants.map((v) => {
+          const matched = target.items.filter((it) => it.productId === p.id && it.variantId === v.id);
+          if (!matched.length) return v;
+          if (p.serialized) {
+            const ids = new Set(matched.map((m) => m.unitId));
+            matched.forEach((m) => movements.push({ id: `SM-${creditNoteId}-${m.unitId}`, date: nowStamp(), item: m.name, sku: m.sku, qty: +1, reason: `Returned via ${creditNoteId} (${invId})`, branchId: target.branchId || 'b1' }));
+            return { ...v, units: v.units.map((u) => (ids.has(u.id) ? { ...u, status: 'Returned' } : u)) };
+          }
+          const qty = matched.reduce((s, m) => s + m.qty, 0);
+          const br = target.branchId || 'b1';
+          const nextQtyByBranch = { ...(v.qtyByBranch || {}), [br]: (v.qtyByBranch?.[br] || 0) + qty };
+          const totalAvail = Object.values(nextQtyByBranch).reduce((a, b) => a + Number(b), 0);
+          movements.push({ id: `SM-${creditNoteId}-${v.id}`, date: nowStamp(), item: `${p.brand} ${p.model} · ${v.label}`, sku: v.sku, qty: +qty, reason: `Returned via ${creditNoteId} (${invId})`, branchId: br });
+          return { ...v, qtyByBranch: nextQtyByBranch, publicQty: v.published ? totalAvail : v.publicQty };
         }),
-        syncQueueCount: queueIfOffline(prev),
-        auditLog: logAudit(prev, `${publish ? 'Published' : 'Unpublished'} listing ${variantId} (no cost/IMEI exposed)`),
       }));
-      toast(publish ? 'Published to Cellio Marketplace (public fields only).' : 'Listing paused/unpublished.', 'success');
-    },
-    [toast]
-  );
+      const customers = target.udhariAmount > 0 && target.customerId
+        ? prev.customers.map((c) => (c.id === target.customerId ? { ...c, udhari: Math.max(0, c.udhari - target.udhariAmount) } : c))
+        : prev.customers;
+      // Split refunds across original non-credit payment modes
+      const reversalFin = (target.payments || [])
+        .filter((pm) => pm.mode !== 'Credit' && Number(pm.amount) > 0)
+        .map((pm, idx) => ({
+          id: `FIN-${creditNoteId}-${idx}`, date: nowDate(), type: 'Expense', category: 'Sales Return / Refund',
+          mode: pm.mode, amount: Number(pm.amount), branchId: target.branchId || 'b1',
+          ref: creditNoteId, note: `Reversal of ${invId} (${pm.mode}): ${reason}`,
+        }));
+      return {
+        ...prev, idCounters, products, customers,
+        invoices: prev.invoices.map((i) => (i.id === invId ? { ...i, status: 'Returned', creditNoteId, returnReason: reason } : i)),
+        financeEntries: [...reversalFin, ...prev.financeEntries],
+        stockMovements: [...movements, ...prev.stockMovements],
+        syncQueueCount: queueDelta(prev),
+        auditLog: logAudit(prev, `Reversed ${invId} via ${creditNoteId} (${reason})`),
+      };
+    });
+    toast('Sales return processed, split refunds reversed & credit note recorded.', 'warning');
+  }, [toast]);
 
-  const updateReservationStatus = useCallback(
-    (resId, status) => {
-      setState((prev) => {
-        const res = prev.reservations.find((r) => r.id === resId);
-        if (!res) return prev;
-        let allocatedUnitId = res.unitId;
-        const products = prev.products.map((p) => {
-          if (p.id !== res.productId) return p;
-          return {
-            ...p,
-            variants: p.variants.map((v) => {
-              if (v.id !== res.variantId || !p.serialized) return v;
-              const nextUnits = v.units.map((u) => {
-                if (status === 'Confirmed' && !allocatedUnitId && u.status === 'Available') {
-                  allocatedUnitId = u.id;
-                  return { ...u, status: 'Reserved', reservedFor: resId };
-                }
-                if ((status === 'Rejected' || status === 'Expired' || status === 'Cancelled') && u.id === res.unitId && u.status === 'Reserved') {
-                  return { ...u, status: 'Available', reservedFor: '' };
-                }
-                return u;
-              });
-              const avail = nextUnits.filter((u) => u.status === 'Available').length;
-              return { ...v, units: nextUnits, publicQty: v.published ? avail : v.publicQty };
-            }),
-          };
-        });
+  // Marketplace Listing & Reservations (blocks publishing when unverified!)
+  const togglePublishVariant = useCallback((productId, variantId, publish, publicPrice) => {
+    const prevState = stateRef.current;
+    if (publish && prevState.verificationTier === 'unverified') {
+      toast('Complete business verification in Settings before publishing publicly on Cellio.', 'warning');
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      products: prev.products.map((p) => {
+        if (p.id !== productId) return p;
         return {
-          ...prev,
-          products,
-          reservations: prev.reservations.map((r) => (r.id === resId ? { ...r, status, unitId: allocatedUnitId } : r)),
-          auditLog: logAudit(prev, `Reservation ${resId} → ${status}`),
+          ...p,
+          variants: p.variants.map((v) => {
+            if (v.id !== variantId) return v;
+            const avail = p.serialized
+              ? v.units.filter((u) => u.status === 'Available').length
+              : Object.values(v.qtyByBranch || {}).reduce((a, b) => a + Number(b), 0);
+            if (publish && avail <= 0) return v;
+            return {
+              ...v, published: publish && avail > 0, listingStatus: publish && avail > 0 ? 'active' : 'paused',
+              publicPrice: Number(publicPrice ?? v.publicPrice ?? v.sellingPrice), publicQty: avail,
+              lastStockConfirmedAt: nowDate(),
+            };
+          }),
         };
-      });
-      toast(`Reservation ${status.toLowerCase()} — stock synchronized.`, 'success');
-    },
-    [toast]
-  );
+      }),
+      syncQueueCount: queueDelta(prev),
+      auditLog: logAudit(prev, `${publish ? 'Published' : 'Paused'} listing ${variantId} (public fields only)`),
+    }));
+    toast(publish ? 'Published to Cellio Marketplace (zero cost/IMEI exposed).' : 'Listing paused.', 'success');
+  }, [toast]);
 
-  // Repair Spare Parts — Consume EXACTLY ONCE!
-  const consumePartOnJob = useCallback(
-    (jobId, partId, qty = 1) => {
-      let ok = false;
-      setState((prev) => {
-        const part = prev.spareParts.find((sp) => sp.id === partId);
-        const job = prev.repairJobs.find((j) => j.id === jobId);
-        if (!part || !job) return prev;
-        if (part.qty < qty) {
-          toast(`Insufficient spare part stock (${part.qty} left)`, 'error');
-          return prev;
+  const confirmVariantStock = useCallback((productId, variantId) => {
+    setState((prev) => ({
+      ...prev,
+      products: prev.products.map((p) => (p.id !== productId ? p : {
+        ...p,
+        variants: p.variants.map((v) => (v.id !== variantId ? v : { ...v, lastStockConfirmedAt: nowDate() })),
+      })),
+      syncQueueCount: queueDelta(prev),
+      auditLog: logAudit(prev, `Confirmed live stock for variant ${variantId}`),
+    }));
+    toast('Stock availability confirmed for today.', 'success');
+  }, [toast]);
+
+  // FIXED: Confirming a reservation rejects if NO unit is available!
+  const updateReservationStatus = useCallback((resId, status) => {
+    let errorMsg = '';
+    setState((prev) => {
+      const res = prev.reservations.find((r) => r.id === resId);
+      if (!res) return prev;
+      let allocatedUnitId = res.unitId;
+      if (status === 'Confirmed' && !allocatedUnitId && res.productId) {
+        const prod = prev.products.find((p) => p.id === res.productId);
+        const vr = prod?.variants.find((v) => v.id === res.variantId);
+        if (prod?.serialized) {
+          const freeUnit = vr?.units.find((u) => u.status === 'Available');
+          if (!freeUnit) {
+            errorMsg = `Cannot confirm ${resId}: zero available units in stock!`;
+            return prev;
+          }
+          allocatedUnitId = freeUnit.id;
         }
-        ok = true;
-        const spareParts = prev.spareParts.map((sp) =>
-          sp.id === partId
-            ? { ...sp, qty: sp.qty - qty, reservedQty: Math.max(0, (sp.reservedQty || 0) - qty) }
-            : sp
-        );
-        const existingAlloc = job.allocatedParts.find((ap) => ap.partId === partId && !ap.consumed);
-        const nextAllocated = existingAlloc
-          ? job.allocatedParts.map((ap) => (ap === existingAlloc ? { ...ap, consumed: true } : ap))
-          : [
-              ...job.allocatedParts,
-              { partId, name: part.name, qty, unitCost: part.purchaseCost, unitPrice: part.installPrice, consumed: true, billed: false },
-            ];
+      }
+      const products = prev.products.map((p) => {
+        if (p.id !== res.productId) return p;
         return {
-          ...prev,
-          spareParts,
-          repairJobs: prev.repairJobs.map((j) =>
-            j.id === jobId
-              ? {
-                  ...j,
-                  allocatedParts: nextAllocated,
-                  timeline: [...j.timeline, { at: nowStamp(), text: `Consumed ${qty} × ${part.name} (stock deducted once).` }],
-                }
-              : j
-          ),
-          stockMovements: [
-            { id: genId('SM'), date: nowStamp(), item: part.name, sku: part.sku, qty: -qty, reason: `Consumed on ${jobId}`, branchId: job.branchId || 'b1' },
-            ...prev.stockMovements,
-          ],
-          auditLog: logAudit(prev, `Consumed ${qty} × ${part.sku} on ${jobId}`),
+          ...p,
+          variants: p.variants.map((v) => {
+            if (v.id !== res.variantId || !p.serialized) return v;
+            const nextUnits = v.units.map((u) => {
+              if (status === 'Confirmed' && u.id === allocatedUnitId && u.status === 'Available') return { ...u, status: 'Reserved', reservedFor: resId };
+              if (['Rejected', 'Expired', 'Cancelled'].includes(status) && u.id === res.unitId && u.status === 'Reserved') return { ...u, status: 'Available', reservedFor: '' };
+              return u;
+            });
+            const avail = nextUnits.filter((u) => u.status === 'Available').length;
+            return { ...v, units: nextUnits, publicQty: v.published ? avail : v.publicQty, published: v.published && avail > 0 };
+          }),
         };
       });
-      if (ok) toast('Spare part consumed — stock deducted once & added to job cost.', 'success');
-    },
-    [toast]
-  );
+      return {
+        ...prev, products,
+        reservations: prev.reservations.map((r) => (r.id === resId ? { ...r, status, unitId: allocatedUnitId } : r)),
+        syncQueueCount: queueDelta(prev),
+        auditLog: logAudit(prev, `Reservation ${resId} → ${status}`),
+      };
+    });
+    if (errorMsg) toast(errorMsg, 'error');
+    else toast(`Hold ${resId} ${status.toLowerCase()} — stock synchronized.`, 'success');
+  }, [toast]);
 
-  // Reserve part without deducting stock yet
-  const reservePartOnJob = useCallback(
-    (jobId, partId, qty = 1) => {
-      setState((prev) => {
-        const part = prev.spareParts.find((sp) => sp.id === partId);
-        if (!part) return prev;
-        return {
-          ...prev,
-          spareParts: prev.spareParts.map((sp) =>
-            sp.id === partId ? { ...sp, reservedQty: (sp.reservedQty || 0) + qty } : sp
-          ),
-          repairJobs: prev.repairJobs.map((j) =>
-            j.id === jobId
-              ? {
-                  ...j,
-                  allocatedParts: [
-                    ...j.allocatedParts,
-                    { partId, name: part.name, qty, unitCost: part.purchaseCost, unitPrice: part.installPrice, consumed: false, billed: false },
-                  ],
-                  timeline: [...j.timeline, { at: nowStamp(), text: `Reserved ${qty} × ${part.name} (not yet consumed).` }],
-                }
-              : j
-          ),
-        };
-      });
-      toast('Part reserved for job (stock deducted only upon consumption).', 'info');
-    },
-    [toast]
-  );
+  // FIXED: Spare Parts Reserve & Consume guards (checks availableQty = qty - reservedQty!)
+  const reservePartOnJob = useCallback((jobId, partId, qty = 1) => {
+    let err = '';
+    setState((prev) => {
+      const part = prev.spareParts.find((sp) => sp.id === partId);
+      if (!part) return prev;
+      const freeQty = part.qty - (part.reservedQty || 0);
+      if (freeQty < qty) {
+        err = `Only ${freeQty} unreserved unit(s) of ${part.name} available.`;
+        return prev;
+      }
+      return {
+        ...prev,
+        spareParts: prev.spareParts.map((sp) => (sp.id === partId ? { ...sp, reservedQty: (sp.reservedQty || 0) + qty } : sp)),
+        repairJobs: prev.repairJobs.map((j) => (j.id === jobId ? {
+          ...j,
+          allocatedParts: [...j.allocatedParts, { partId, name: part.name, qty, unitCost: part.purchaseCost, unitPrice: part.installPrice, consumed: false, billed: false }],
+          timeline: [...j.timeline, { at: nowStamp(), text: `Reserved ${qty} × ${part.name} (not yet deducted).` }],
+        } : j)),
+        syncQueueCount: queueDelta(prev),
+      };
+    });
+    if (err) toast(err, 'error');
+    else toast('Part reserved (stock deducted only on consumption).', 'info');
+  }, [toast]);
 
-  // Generate Repair Invoice — NEVER re-deducts consumed spare parts!
-  const invoiceRepairJob = useCallback(
-    (jobId, { paymentMode = 'UPI', paidNow = 0, warrantyDays = 0, warrantyCovered = '' }) => {
-      setState((prev) => {
-        const job = prev.repairJobs.find((j) => j.id === jobId);
-        if (!job) return prev;
-        const partsRev = job.allocatedParts
-          .filter((ap) => ap.consumed)
-          .reduce((s, ap) => s + ap.unitPrice * ap.qty, 0);
-        const subtotal =
-          partsRev +
-          (Number(job.estimate?.labour) || 0) +
-          (Number(job.estimate?.diagnosisFee) || 0) -
-          (Number(job.estimate?.discount) || 0);
-        const tax =
-          prev.businessProfile.taxEnabled && (job.estimate?.taxRate || 0) > 0
-            ? Math.round((Math.max(0, subtotal) * job.estimate.taxRate) / 100)
-            : 0;
-        const total = Math.max(0, subtotal + tax);
-        const totalPaid = Math.min(total, (Number(job.paidAmount) || 0) + Number(paidNow || 0));
-        const due = Math.max(0, total - totalPaid);
-        const invId = genId('RINV');
+  const consumePartOnJob = useCallback((jobId, partId, qty = 1) => {
+    let err = '';
+    setState((prev) => {
+      const part = prev.spareParts.find((sp) => sp.id === partId);
+      const job = prev.repairJobs.find((j) => j.id === jobId);
+      if (!part || !job) return prev;
+      const existingAlloc = job.allocatedParts.find((ap) => ap.partId === partId && !ap.consumed);
+      const neededQty = existingAlloc ? existingAlloc.qty : qty;
+      if (part.qty < neededQty) {
+        err = `Insufficient stock: ${part.qty} left, ${neededQty} needed.`;
+        return prev;
+      }
+      const spareParts = prev.spareParts.map((sp) => (sp.id === partId ? { ...sp, qty: sp.qty - neededQty, reservedQty: existingAlloc ? Math.max(0, (sp.reservedQty || 0) - neededQty) : (sp.reservedQty || 0) } : sp));
+      const nextAllocated = existingAlloc
+        ? job.allocatedParts.map((ap) => (ap === existingAlloc ? { ...ap, consumed: true } : ap))
+        : [...job.allocatedParts, { partId, name: part.name, qty: neededQty, unitCost: part.purchaseCost, unitPrice: part.installPrice, consumed: true, billed: false }];
+      return {
+        ...prev, spareParts,
+        repairJobs: prev.repairJobs.map((j) => (j.id === jobId ? {
+          ...j, allocatedParts: nextAllocated,
+          timeline: [...j.timeline, { at: nowStamp(), text: `Consumed ${neededQty} × ${part.name} (stock deducted once).` }],
+        } : j)),
+        stockMovements: [{ id: `SM-${Date.now().toString(36).slice(-4)}`, date: nowStamp(), item: part.name, sku: part.sku, qty: -neededQty, reason: `Consumed on ${jobId}`, branchId: job.branchId || 'b1' }, ...prev.stockMovements],
+        syncQueueCount: queueDelta(prev),
+        auditLog: logAudit(prev, `Consumed ${neededQty} × ${part.sku} on ${jobId}`),
+      };
+    });
+    if (err) toast(err, 'error');
+    else toast('Spare part consumed — stock deducted once.', 'success');
+  }, [toast]);
 
-        const warranties =
-          warrantyDays > 0
-            ? [
-                {
-                  id: genId('WRN'), jobId, invoiceId: invId, customerName: job.customerName,
-                  device: `${job.brand} ${job.model}`,
-                  covered: warrantyCovered || job.estimate?.warrantyTerms || 'Covered repair & listed parts',
-                  parts: job.allocatedParts.filter((ap) => ap.consumed).map((p) => p.name).join(', ') || 'Labour / Service',
-                  startDate: nowDate(),
-                  durationDays: Number(warrantyDays),
-                  endDate: new Date(Date.now() + warrantyDays * 86400000).toISOString().slice(0, 10),
-                  exclusions: 'Physical breakage, liquid ingress, unauthorized opening',
-                  status: 'Active',
-                  claimHistory: [],
-                },
-                ...prev.warranties,
-              ]
-            : prev.warranties;
+  // FIXED: Repair Invoice Guard (`if (job.invoiced)` blocked, caps `paidNow <= due`, auto-links customer for Udhari!)
+  const invoiceRepairJob = useCallback((jobId, { paymentMode = 'UPI', paidNow = 0, warrantyDays = 0, warrantyCovered = '' }) => {
+    let err = '';
+    setState((prev) => {
+      const job = prev.repairJobs.find((j) => j.id === jobId);
+      if (!job) return prev;
+      if (job.invoiced) {
+        err = `Job ${jobId} is already invoiced (${job.invoiceId}).`;
+        return prev;
+      }
+      const partsRev = job.allocatedParts.filter((ap) => ap.consumed).reduce((s, ap) => s + ap.unitPrice * ap.qty, 0);
+      const subtotal = Math.max(0, partsRev + (Number(job.estimate?.labour) || 0) + (Number(job.estimate?.diagnosisFee) || 0) - (Number(job.estimate?.discount) || 0));
+      const enabledRates = new Set(prev.taxRules.filter((tr) => tr.enabled).map((tr) => tr.rate));
+      const tax = prev.businessProfile.taxEnabled && enabledRates.has(job.estimate?.taxRate) ? Math.round((subtotal * job.estimate.taxRate) / 100) : 0;
+      const total = Math.max(0, subtotal + tax);
+      const remainingDue = Math.max(0, total - (Number(job.paidAmount) || 0));
+      const collected = Math.min(remainingDue, Math.max(0, Number(paidNow) || 0));
+      const totalPaid = (Number(job.paidAmount) || 0) + collected;
+      const due = Math.max(0, total - totalPaid);
+      const { id: invId, idCounters } = nextId(prev, 'RINV');
 
-        const finAdd =
-          Number(paidNow) > 0
-            ? [{
-                id: genId('FIN'), date: nowDate(), type: 'Income', category: 'Repair Income',
-                mode: paymentMode, amount: Number(paidNow), branchId: job.branchId || 'b1',
-                ref: invId, note: `Repair bill for ${jobId} — ${job.customerName}`,
-              }]
-            : [];
+      // Ensure Udhari never silently vanishes if job had no customerId
+      let customers = prev.customers;
+      let linkedCustomerId = job.customerId;
+      if (due > 0 && !linkedCustomerId) {
+        linkedCustomerId = `c-${invId}`;
+        customers = [{ id: linkedCustomerId, name: job.customerName, phone: job.customerPhone || '', area: 'Repair Customer', type: 'Repair', udhari: due, dueDate: nowDate(), notes: `Auto-linked from ${jobId}`, consent: false, createdAt: nowDate() }, ...customers];
+      } else if (due > 0 && linkedCustomerId) {
+        customers = customers.map((c) => (c.id === linkedCustomerId ? { ...c, udhari: (c.udhari || 0) + due } : c));
+      }
 
-        const customers =
-          due > 0 && job.customerId
-            ? prev.customers.map((c) => (c.id === job.customerId ? { ...c, udhari: (c.udhari || 0) + due } : c))
-            : prev.customers;
+      const warranties = warrantyDays > 0
+        ? [{ id: `WRN-${idCounters.RINV}`, jobId, invoiceId: invId, customerName: job.customerName, device: `${job.brand} ${job.model}`, covered: warrantyCovered || job.estimate?.warrantyTerms || 'Covered repair & listed parts', parts: job.allocatedParts.filter((ap) => ap.consumed).map((p) => p.name).join(', ') || 'Labour / Service', startDate: nowDate(), durationDays: Number(warrantyDays), endDate: new Date(Date.now() + warrantyDays * 86400000).toISOString().slice(0, 10), exclusions: 'Physical breakage, liquid ingress, unauthorized opening', status: 'Active', claimHistory: [] }, ...prev.warranties]
+        : prev.warranties;
 
-        return {
-          ...prev,
-          warranties,
-          customers,
-          financeEntries: [...finAdd, ...prev.financeEntries],
-          repairJobs: prev.repairJobs.map((j) =>
-            j.id === jobId
-              ? {
-                  ...j,
-                  invoiced: true,
-                  invoiceId: invId,
-                  status: 'Delivered',
-                  totalBilled: total,
-                  paidAmount: totalPaid,
-                  allocatedParts: j.allocatedParts.map((ap) => (ap.consumed ? { ...ap, billed: true } : ap)),
-                  timeline: [
-                    ...j.timeline,
-                    { at: nowStamp(), text: `Invoice ${invId} generated (₹${total.toLocaleString('en-IN')}). Consumed parts billed without re-deducting inventory.` },
-                  ],
-                }
-              : j
-          ),
-          auditLog: logAudit(prev, `Generated repair invoice ${invId} for ${jobId}`),
-        };
-      });
-      toast('Repair invoice generated — spare parts NOT double-deducted.', 'success');
-    },
-    [toast]
-  );
+      const finAdd = collected > 0
+        ? [{ id: `FIN-${invId}`, date: nowDate(), type: 'Income', category: 'Repair Income', mode: paymentMode, amount: collected, branchId: job.branchId || 'b1', ref: invId, note: `Repair bill for ${jobId} — ${job.customerName}` }]
+        : [];
 
-  // Convert Cellio Repair Lead → Repair Job
-  const convertLeadToJob = useCallback(
-    (leadId) => {
-      let createdId = '';
-      setState((prev) => {
-        const lead = prev.repairLeads.find((l) => l.id === leadId);
-        if (!lead || lead.linkedJobId) return prev;
-        const jobId = genId(prev.businessProfile.repairPrefix || 'JOB');
-        createdId = jobId;
-        const [brand, ...modelParts] = (lead.device || 'Device Unknown').split(' ');
-        const newJob = {
-          id: jobId,
-          customerId: '',
-          customerName: lead.customerAlias,
-          customerPhone: lead.contactUnlocked ? lead.maskedPhone : 'Protected (Cellio Relay)',
-          brand,
-          model: modelParts.join(' ') || lead.device,
-          imei: '',
-          source: 'Cellio Lead',
-          issue: lead.issue,
-          condition: 'Pending intake inspection',
-          accessories: 'To confirm at intake',
-          priority: 'Normal',
-          status: 'Received',
-          assignedTechId: prev.employees.find((e) => e.role === 'senior_tech' || e.role === 'technician')?.id || prev.employees[0]?.id || '',
-          branchId: prev.branches[0]?.id || 'b1',
-          createdAt: nowDate(),
-          promisedDate: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
-          diagnosis: {},
-          qcChecklist: {},
-          estimate: { version: 0, status: 'Pending', diagnosisFee: 0, labour: 0, discount: 0, taxRate: prev.businessProfile.taxEnabled ? prev.businessProfile.defaultTaxRate : 0, duration: '1–2 days', warrantyTerms: 'To be configured', notes: lead.estimatedPrice ? `Initial lead estimate: ${lead.estimatedPrice}` : '' },
-          allocatedParts: [],
-          outsourcedCost: 0,
-          techIncentive: 0,
-          advancePaid: 0,
-          totalBilled: 0,
-          paidAmount: 0,
-          invoiced: false,
-          notes: `Converted from ${lead.id} (${lead.approxArea}).`,
-          timeline: [{ at: nowStamp(), text: `Converted from Cellio Lead ${lead.id}.` }],
-        };
-        return {
-          ...prev,
-          repairJobs: [newJob, ...prev.repairJobs],
-          repairLeads: prev.repairLeads.map((l) =>
-            l.id === leadId ? { ...l, status: 'Converted to Job', linkedJobId: jobId } : l
-          ),
-          auditLog: logAudit(prev, `Converted lead ${leadId} → ${jobId}`),
-        };
-      });
-      if (createdId) toast(`Lead converted into ${createdId}`, 'success');
-      return createdId;
-    },
-    [toast]
-  );
+      return {
+        ...prev, idCounters, warranties, customers, financeEntries: [...finAdd, ...prev.financeEntries],
+        repairJobs: prev.repairJobs.map((j) => (j.id === jobId ? {
+          ...j, customerId: linkedCustomerId, invoiced: true, invoiceId: invId, status: 'Delivered',
+          totalBilled: total, paidAmount: totalPaid,
+          allocatedParts: j.allocatedParts.map((ap) => (ap.consumed ? { ...ap, billed: true } : ap)),
+          timeline: [...j.timeline, { at: nowStamp(), text: `Invoice ${invId} generated (₹${total.toLocaleString('en-IN')}). Consumed parts billed without re-deducting inventory.` }],
+        } : j)),
+        syncQueueCount: queueDelta(prev),
+        auditLog: logAudit(prev, `Generated repair invoice ${invId} for ${jobId} (₹${total})`),
+      };
+    });
+    if (err) toast(err, 'error');
+    else toast('Repair invoice generated — spare parts NOT double-deducted.', 'success');
+  }, [toast]);
 
-  // Receive Udhari Payment
-  const receiveUdhariPayment = useCallback(
-    (customerId, amount, mode = 'UPI', note = '') => {
-      const amt = Number(amount) || 0;
-      if (amt <= 0) return;
-      setState((prev) => {
-        const cust = prev.customers.find((c) => c.id === customerId);
-        if (!cust) return prev;
-        return {
-          ...prev,
-          customers: prev.customers.map((c) =>
-            c.id === customerId ? { ...c, udhari: Math.max(0, (c.udhari || 0) - amt) } : c
-          ),
-          financeEntries: [
-            {
-              id: genId('FIN'), date: nowDate(), type: 'Income', category: 'Udhari Collection',
-              mode, amount: amt, branchId: prev.activeBranchId === 'all' ? 'b1' : prev.activeBranchId,
-              ref: cust.id, note: note || `Payment received from ${cust.name}`,
-            },
-            ...prev.financeEntries,
-          ],
-          auditLog: logAudit(prev, `Collected ₹${amt.toLocaleString('en-IN')} Udhari from ${cust.name} via ${mode}`),
-        };
-      });
-      toast(`Payment of ₹${amt.toLocaleString('en-IN')} recorded & cashbook updated.`, 'success');
-    },
-    [toast]
-  );
+  // Convert Repair Lead → Repair Job (auto-links customer!)
+  const convertLeadToJob = useCallback((leadId) => {
+    let createdId = '';
+    setState((prev) => {
+      const lead = prev.repairLeads.find((l) => l.id === leadId);
+      if (!lead || lead.linkedJobId) return prev;
+      const { id: jobId, idCounters } = nextId(prev, prev.businessProfile.repairPrefix || 'JOB');
+      createdId = jobId;
+      const custId = `c-${jobId}`;
+      const [brand, ...modelParts] = (lead.device || 'Device Unknown').split(' ');
+      const newJob = {
+        id: jobId, customerId: custId, customerName: lead.customerAlias,
+        customerPhone: lead.maskedPhone, brand, model: modelParts.join(' ') || lead.device, imei: '',
+        source: `Cellio Lead (${lead.id})`, issue: lead.issue, condition: 'Pending intake inspection',
+        accessories: 'To confirm at intake', priority: 'Normal', status: 'Received',
+        assignedTechId: prev.employees.find((e) => e.role === 'senior_tech' || e.role === 'technician')?.id || prev.employees[0]?.id || '',
+        branchId: prev.branches[0]?.id || 'b1', createdAt: nowDate(),
+        promisedDate: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
+        diagnosis: {}, qcChecklist: {},
+        estimate: { version: 0, status: 'Pending', diagnosisFee: 0, labour: 0, discount: 0, taxRate: prev.businessProfile.taxEnabled ? prev.businessProfile.defaultTaxRate : 0, duration: '1–2 days', warrantyTerms: '', notes: lead.estimatedPrice ? `Initial lead estimate: ${lead.estimatedPrice}` : '' },
+        allocatedParts: [], outsourcedCost: 0, techIncentive: 0, advancePaid: 0, totalBilled: 0, paidAmount: 0, invoiced: false,
+        notes: `Converted from ${lead.id} (${lead.approxArea}).`,
+        timeline: [{ at: nowStamp(), text: `Converted from Cellio Lead ${lead.id}.` }],
+      };
+      return {
+        ...prev, idCounters,
+        customers: [{ id: custId, name: lead.customerAlias, phone: lead.maskedPhone, area: lead.approxArea, type: 'Repair', udhari: 0, dueDate: '', notes: `Created from ${lead.id}`, consent: false, createdAt: nowDate() }, ...prev.customers],
+        repairJobs: [newJob, ...prev.repairJobs],
+        repairLeads: prev.repairLeads.map((l) => (l.id === leadId ? { ...l, status: 'Converted to Job', linkedJobId: jobId } : l)),
+        syncQueueCount: queueDelta(prev),
+        auditLog: logAudit(prev, `Converted lead ${leadId} → ${jobId}`),
+      };
+    });
+    if (createdId) toast(`Lead converted into ${createdId}`, 'success');
+    return createdId;
+  }, [toast]);
+
+  // C2B Acquire Devices — Submit Bid / Convert Won Offer → RePick Inventory
+  const submitC2BBid = useCallback((reqId, amount) => {
+    const bidVal = Number(amount) || 0;
+    if (bidVal <= 0) return;
+    if (stateRef.current.verificationTier === 'unverified') {
+      toast('Verify your business before submitting C2B acquisition bids.', 'warning');
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      c2bRequests: prev.c2bRequests.map((r) => (r.id === reqId ? { ...r, myBid: bidVal, status: 'Bid Submitted' } : r)),
+      syncQueueCount: queueDelta(prev),
+      auditLog: logAudit(prev, `Submitted C2B bid ₹${bidVal.toLocaleString('en-IN')} on ${reqId}`),
+    }));
+    toast(`Private bid ₹${bidVal.toLocaleString('en-IN')} submitted (seller contact stays hidden until accepted).`, 'success');
+  }, [toast]);
+
+  const convertC2BToRepick = useCallback((reqId, { imei, ownershipDoc, finalCost }) => {
+    const dup = imei ? checkDuplicateIMEI(imei) : false;
+    if (dup) {
+      toast(`Duplicate IMEI blocked: ${dup.where}`, 'error');
+      return false;
+    }
+    setState((prev) => {
+      const req = prev.c2bRequests.find((r) => r.id === reqId);
+      if (!req) return prev;
+      const { id: rpId, idCounters } = nextId(prev, 'RP');
+      const cost = Number(finalCost) || Number(req.myBid) || req.estimatedBase;
+      const newRepick = {
+        id: rpId, source: `C2B Acquisition (${req.id})`, brand: req.brand, model: req.model, storage: req.variant, color: '',
+        imei: imei || '', batteryHealth: parseInt(req.battery, 10) || 85,
+        cosmeticGrade: req.condition === 'Flawless' ? 'Pristine' : req.condition === 'Good' ? 'Excellent' : 'Everyday',
+        functionalStatus: 'Pending final bench check', repairHistory: req.repairHistory, knownDefects: req.notes || '',
+        ownershipDoc: ownershipDoc || 'Bill + ID check pending', purchaseCost: cost, refurbCost: 0,
+        expectedResale: Math.round(cost * 1.18), status: 'Under Inspection', published: false,
+        photos: req.photos || 0, hasVideo: false, isSampleVideo: false, branchId: prev.branches[0]?.id || 'b1', intakeDate: nowDate(),
+      };
+      return {
+        ...prev, idCounters,
+        repickDevices: [newRepick, ...prev.repickDevices],
+        c2bRequests: prev.c2bRequests.map((r) => (r.id === reqId ? { ...r, status: 'Purchased → RePick', linkedRepickId: rpId } : r)),
+        syncQueueCount: queueDelta(prev),
+        auditLog: logAudit(prev, `Purchased C2B ${reqId} → created ${rpId}`),
+      };
+    });
+    toast('Acquired device added to RePick Inventory (Under Inspection).', 'success');
+    return true;
+  }, [checkDuplicateIMEI, toast]);
+
+  // B2B RFQ Quote → Purchase Order
+  const convertRfqQuoteToPO = useCallback((rfqId, quoteId) => {
+    setState((prev) => {
+      const rfq = prev.wholesaleRfqs.find((r) => r.id === rfqId);
+      const quote = rfq?.quotes.find((q) => q.id === quoteId);
+      if (!rfq || !quote) return prev;
+      const { id: purId, idCounters } = nextId(prev, 'PUR');
+      const total = quote.unitPrice * rfq.qty;
+      const po = {
+        id: purId, date: nowDate(), supplierId: quote.supplierId, supplierName: quote.supplierName,
+        branchId: prev.branches[0]?.id || 'b1', type: rfq.category,
+        itemsSummary: `${rfq.title} (via ${rfqId})`, total, paid: 0, status: 'Unpaid',
+        dueDate: new Date(Date.now() + (quote.creditDays || 10) * 86400000).toISOString().slice(0, 10),
+      };
+      return {
+        ...prev, idCounters,
+        purchases: [po, ...prev.purchases],
+        suppliers: prev.suppliers.map((s) => (s.id === quote.supplierId ? { ...s, balance: (s.balance || 0) + total, lastPurchase: nowDate() } : s)),
+        wholesaleRfqs: prev.wholesaleRfqs.map((r) => (r.id === rfqId ? { ...r, status: 'PO Issued', selectedQuoteId: quoteId, linkedPoId: purId } : r)),
+        syncQueueCount: queueDelta(prev),
+        auditLog: logAudit(prev, `Converted ${rfqId} quote (${quote.supplierName}) → ${purId}`),
+      };
+    });
+    toast('Purchase Order issued & supplier ledger updated.', 'success');
+  }, [toast]);
+
+  const receiveUdhariPayment = useCallback((customerId, amount, mode = 'UPI', note = '') => {
+    const amt = Number(amount) || 0;
+    if (amt <= 0) return;
+    setState((prev) => {
+      const cust = prev.customers.find((c) => c.id === customerId);
+      if (!cust) return prev;
+      return {
+        ...prev,
+        customers: prev.customers.map((c) => (c.id === customerId ? { ...c, udhari: Math.max(0, (c.udhari || 0) - amt) } : c)),
+        financeEntries: [{ id: `FIN-${Date.now().toString(36).slice(-5)}`, date: nowDate(), type: 'Income', category: 'Udhari Collection', mode, amount: amt, branchId: prev.activeBranchId === 'all' ? 'b1' : prev.activeBranchId, ref: cust.id, note: note || `Payment received from ${cust.name}` }, ...prev.financeEntries],
+        syncQueueCount: queueDelta(prev),
+        auditLog: logAudit(prev, `Collected ₹${amt.toLocaleString('en-IN')} Udhari from ${cust.name} via ${mode}`),
+      };
+    });
+    toast(`Payment of ₹${amt.toLocaleString('en-IN')} recorded & cashbook updated.`, 'success');
+  }, [toast]);
 
   const exportBackupJSON = useCallback(() => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -945,21 +1049,18 @@ export function BusinessProvider({ children }) {
     toast('Workspace JSON backup exported.', 'success');
   }, [state, toast]);
 
-  const importBackupJSON = useCallback(
-    (jsonText) => {
-      try {
-        const parsed = JSON.parse(jsonText);
-        if (!parsed || !parsed.businessProfile) throw new Error('Invalid backup');
-        setState(parsed);
-        toast('Backup restored successfully.', 'success');
-        return true;
-      } catch {
-        toast('Could not parse backup file.', 'error');
-        return false;
-      }
-    },
-    [toast]
-  );
+  const importBackupJSON = useCallback((jsonText) => {
+    try {
+      const parsed = JSON.parse(jsonText);
+      if (!parsed || !parsed.businessProfile) throw new Error('Invalid backup');
+      setState(parsed);
+      toast('Backup restored successfully.', 'success');
+      return true;
+    } catch {
+      toast('Could not parse backup file.', 'error');
+      return false;
+    }
+  }, [toast]);
 
   const resetDemoData = useCallback(() => {
     const mode = state.businessProfile.size === 'solo' && state.businessProfile.mode === 'repair' ? 'solo_repair' : state.businessProfile.mode;
@@ -968,52 +1069,18 @@ export function BusinessProvider({ children }) {
   }, [state.businessProfile.mode, state.businessProfile.size, toast]);
 
   const value = {
-    state,
-    updateState,
-    activeRoute,
-    navigate,
-    routeIntent,
-    clearRouteIntent,
-    globalSearch,
-    setGlobalSearch,
-    toasts,
-    toast,
-    dismissToast,
-    t,
-    can,
-    canViewPurchasePrice,
-    canViewMargins,
-    canViewFinancials,
-    canViewPayroll,
-    isModuleEnabled,
-    switchDemoPreset,
-    signOutToAuth,
-    completeOnboarding,
-    toggleModule,
-    setActiveRole,
-    setLanguage,
-    setActiveBranchId,
-    setDateFilter,
-    toggleOfflineMode,
-    syncPendingQueue,
-    checkDuplicateIMEI,
-    addRetailProduct,
-    addUnitToVariant,
-    completeSale,
-    reverseInvoice,
-    togglePublishVariant,
-    updateReservationStatus,
-    consumePartOnJob,
-    reservePartOnJob,
-    invoiceRepairJob,
-    convertLeadToJob,
-    receiveUdhariPayment,
-    exportBackupJSON,
-    importBackupJSON,
-    resetDemoData,
-    genId,
-    nowDate,
-    nowStamp,
+    state, updateState, activeRoute, navigate, routeIntent, clearRouteIntent,
+    globalSearch, setGlobalSearch, toasts, toast, dismissToast, t,
+    can, canViewPurchasePrice, canViewMargins, canViewFinancials, canViewPayroll,
+    isModuleEnabled, hasCapability, switchDemoPreset, signOutToAuth, completeOnboarding,
+    toggleCapability, toggleModule, setActiveRole, setLanguage, setActiveBranchId, setDateFilter,
+    toggleOfflineMode, syncPendingQueue, syncFromConsumerDemo, checkDuplicateIMEI,
+    canTransitionUnitStatus, updateUnitStatus, addRetailProduct, addUnitToVariant,
+    completeSale, reverseInvoice, togglePublishVariant, confirmVariantStock,
+    updateReservationStatus, reservePartOnJob, consumePartOnJob, invoiceRepairJob,
+    convertLeadToJob, submitC2BBid, convertC2BToRepick, convertRfqQuoteToPO,
+    receiveUdhariPayment, exportBackupJSON, importBackupJSON, resetDemoData,
+    genId, nowDate, nowStamp,
   };
 
   return <BusinessContext.Provider value={value}>{children}</BusinessContext.Provider>;

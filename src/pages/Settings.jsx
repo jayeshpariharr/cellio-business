@@ -1,20 +1,45 @@
 import React, { useState } from 'react';
 import {
-  Shield, Layers, Building2, Globe, Database, RotateCcw, Download, Upload, Plus,
+  Shield, Layers, Building2, Globe, Database, RotateCcw, Download, Upload, Plus, Store, CheckCircle2,
 } from 'lucide-react';
 import { useBusiness } from '../context/BusinessContext';
 import { PageHeader, Card, Button, Badge, Tabs } from '../components/UI';
-import { ALL_MODULES, BUSINESS_MODES, ROLES, DEFAULT_PERMISSION_MATRIX } from '../constants/config';
+import { ALL_MODULES, BUSINESS_CAPABILITIES, BUSINESS_MODES, ROLES, DEFAULT_PERMISSION_MATRIX } from '../constants/config';
 import { LANGUAGES } from '../i18n/translations';
 
 export function Settings() {
   const {
-    state, updateState, toggleModule, setActiveRole, setLanguage,
+    state, updateState, toggleCapability, toggleModule, setActiveRole, setLanguage,
     switchDemoPreset, exportBackupJSON, importBackupJSON, resetDemoData, toast, genId,
   } = useBusiness();
 
-  const [tab, setTab] = useState('modules'); // profile | modules | rbac | branches | data
+  const [tab, setTab] = useState('profile'); // profile | capabilities | rbac | branches | data
   const [newBranch, setNewBranch] = useState({ name: '', city: 'Vapi', type: 'Retail + Repair' });
+  const [prof, setProf] = useState({
+    name: state.businessProfile.name,
+    ownerName: state.businessProfile.ownerName,
+    phone: state.businessProfile.phone,
+    email: state.businessProfile.email,
+    address: state.businessProfile.address,
+    serviceArea: state.businessProfile.serviceArea,
+    hours: state.businessProfile.hours,
+    gstStatus: state.businessProfile.gstStatus,
+  });
+
+  const saveProfile = (e) => {
+    e.preventDefault();
+    updateState((prev) => ({
+      ...prev,
+      businessProfile: { ...prev.businessProfile, ...prof },
+    }));
+    toast('Business profile saved.', 'success');
+  };
+
+  const handlePresetSwitch = (preset) => {
+    if (window.confirm('Switching demo preset replaces your current workspace data with that preset’s sample data. Continue?')) {
+      switchDemoPreset(preset);
+    }
+  };
 
   const handleImportFile = (e) => {
     const file = e.target.files?.[0];
@@ -38,8 +63,8 @@ export function Settings() {
   return (
     <div>
       <PageHeader
-        title="Settings, Modules & Role Access"
-        subtitle="Enable additional business modules anytime without losing data, test RBAC roles & manage local backups."
+        title="Settings, Capabilities & Access"
+        subtitle="Manage business profile, composable capabilities, enabled modules, RBAC roles & local backups."
       />
 
       <Tabs
@@ -47,21 +72,50 @@ export function Settings() {
         active={tab}
         onChange={setTab}
         tabs={[
-          { id: 'modules', label: 'Business Mode & Modules', icon: Layers },
-          { id: 'rbac', label: 'Roles & Permissions (RBAC)', icon: Shield },
+          { id: 'profile', label: 'Business Profile', icon: Store },
+          { id: 'capabilities', label: 'Capabilities & Modules', icon: Layers },
+          { id: 'rbac', label: 'Roles & Admin Sim', icon: Shield },
           { id: 'branches', label: 'Branches & Tax', icon: Building2 },
           { id: 'data', label: 'Language & Backup', icon: Database },
         ]}
       />
 
-      {tab === 'modules' && (
+      {tab === 'profile' && (
+        <Card title="Edit Business Profile" subtitle="Used on printed invoices, intake receipts, public listings & Cellio Ads">
+          <form onSubmit={saveProfile} className="space-y-4">
+            <div className="grid sm:grid-cols-2 gap-3.5">
+              <div><label className="label-base">Business Name</label><input className="input-base" value={prof.name} onChange={(e) => setProf({ ...prof, name: e.target.value })} /></div>
+              <div><label className="label-base">Owner / Lead Name</label><input className="input-base" value={prof.ownerName} onChange={(e) => setProf({ ...prof, ownerName: e.target.value })} /></div>
+              <div><label className="label-base">Contact Phone</label><input className="input-base" value={prof.phone} onChange={(e) => setProf({ ...prof, phone: e.target.value })} /></div>
+              <div><label className="label-base">Email</label><input className="input-base" value={prof.email} onChange={(e) => setProf({ ...prof, email: e.target.value })} /></div>
+              <div className="sm:col-span-2"><label className="label-base">Shop / Workshop Address</label><input className="input-base" value={prof.address} onChange={(e) => setProf({ ...prof, address: e.target.value })} /></div>
+              <div><label className="label-base">Service Area</label><input className="input-base" value={prof.serviceArea} onChange={(e) => setProf({ ...prof, serviceArea: e.target.value })} /></div>
+              <div><label className="label-base">Operating Hours</label><input className="input-base" value={prof.hours} onChange={(e) => setProf({ ...prof, hours: e.target.value })} /></div>
+              <div className="sm:col-span-2"><label className="label-base">GST Registration Status</label><input className="input-base" value={prof.gstStatus} onChange={(e) => setProf({ ...prof, gstStatus: e.target.value })} /></div>
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit" icon={CheckCircle2}>Save Profile</Button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      {tab === 'capabilities' && (
         <div className="space-y-4">
-          <Card title="Switch Business Mode Preset" subtitle="Changes active dashboard & recommended modules (resets demo preset if clicked)">
-            <div className="flex flex-wrap gap-2">
-              <Button variant={state.businessProfile.mode === 'retail' ? 'primary' : 'secondary'} size="sm" onClick={() => switchDemoPreset('retail')}>Mode A: Retail Shop</Button>
-              <Button variant={state.businessProfile.mode === 'repair' && state.businessProfile.size !== 'solo' ? 'primary' : 'secondary'} size="sm" onClick={() => switchDemoPreset('repair')}>Mode B: Repair Workshop</Button>
-              <Button variant={state.businessProfile.size === 'solo' ? 'primary' : 'secondary'} size="sm" onClick={() => switchDemoPreset('solo_repair')}>Mode B: Solo Technician</Button>
-              <Button variant={state.businessProfile.mode === 'both' ? 'primary' : 'secondary'} size="sm" onClick={() => switchDemoPreset('both')}>Mode C: Retail + Repair</Button>
+          <Card title="13 Composable Business Capabilities" subtitle="Add or adjust capabilities anytime without creating a new account or losing records.">
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {BUSINESS_CAPABILITIES.map((cap) => {
+                const on = (state.capabilities || []).includes(cap.id);
+                return (
+                  <label key={cap.id} className={`flex items-start justify-between gap-2 rounded-xl border p-3 cursor-pointer transition ${on ? 'border-[#1458DD] bg-[#EFF5FF]/60' : 'border-[#E2E8F0] hover:bg-slate-50'}`}>
+                    <div>
+                      <div className="text-xs font-bold text-[#172033]">{cap.label}</div>
+                      <div className="text-[11px] text-[#64748B] mt-0.5">{cap.desc}</div>
+                    </div>
+                    <input type="checkbox" checked={on} onChange={() => toggleCapability(cap.id)} className="h-4 w-4 mt-0.5 accent-[#1458DD]" />
+                  </label>
+                );
+              })}
             </div>
           </Card>
 
@@ -81,16 +135,37 @@ export function Settings() {
               })}
             </div>
           </Card>
+
+          <Card title="Demo Workspace Presets (Replaces Current Data)" subtitle="Confirmation required before switching presets">
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" size="sm" onClick={() => handlePresetSwitch('retail')}>Load Retail Demo</Button>
+              <Button variant="secondary" size="sm" onClick={() => handlePresetSwitch('repair')}>Load Repair Demo</Button>
+              <Button variant="secondary" size="sm" onClick={() => handlePresetSwitch('solo_repair')}>Load Solo Tech Demo</Button>
+              <Button variant="secondary" size="sm" onClick={() => handlePresetSwitch('both')}>Load Combined Demo</Button>
+            </div>
+          </Card>
         </div>
       )}
 
       {tab === 'rbac' && (
         <div className="space-y-4">
           <div className="rounded-xl border border-[#F6DF98] bg-[#FFF3D1] px-4 py-3 text-xs text-[#8A5A00]">
-            <strong>Security Notice:</strong> Business Type and User Role are separate concepts. Hiding menus in the frontend is <em>only UX preview</em> — real production authorization must be enforced on every backend API endpoint.
+            <strong>Security Notice:</strong> Business Capabilities, Commercial Entitlements, Verification Tier, and Staff RBAC Roles are four strictly separate controls. Real production authorization must be enforced server-side on every API route.
           </div>
 
-          <Card title="Test Role Access Live" subtitle="Switch role to see how confidential purchase costs, margins, finance & payroll hide automatically.">
+          <Card title="Platform Admin Review Simulator (Prototype Only)" subtitle="Separates merchant ad creation from platform moderation approval.">
+            <label className="flex items-center justify-between gap-3 text-xs cursor-pointer">
+              <span>Enable Admin Approve/Reject buttons inside <strong>Cellio Ads</strong> (never visible to merchants in production)</span>
+              <input
+                type="checkbox"
+                checked={!!state.adminSimMode}
+                onChange={() => updateState((p) => ({ ...p, adminSimMode: !p.adminSimMode }))}
+                className="h-4 w-4 accent-[#1458DD]"
+              />
+            </label>
+          </Card>
+
+          <Card title="Test Role Access Live">
             <div className="flex flex-wrap gap-2">
               {ROLES.map((r) => (
                 <Button key={r.id} size="xs" variant={state.activeRole === r.id ? 'primary' : 'secondary'} onClick={() => setActiveRole(r.id)}>
@@ -152,10 +227,10 @@ export function Settings() {
             </form>
           </Card>
 
-          <Card title="Configurable Tax / GST Rules" subtitle="Tax rates are configurable — verify compliance with your accountant.">
+          <Card title="Configurable Tax / GST Rules (Wired to POS & Repair Billing)">
             <div className="space-y-2 text-xs">
               {state.taxRules.map((tr) => (
-                <label key={tr.id} className="flex items-center justify-between rounded-lg border border-[#E2E8F0] px-3 py-2">
+                <label key={tr.id} className="flex items-center justify-between rounded-lg border border-[#E2E8F0] px-3 py-2 cursor-pointer">
                   <span className="font-medium text-[#172033]">{tr.label}</span>
                   <input
                     type="checkbox"
@@ -191,10 +266,10 @@ export function Settings() {
                 <Upload className="h-4 w-4" /> Import Backup
                 <input type="file" accept="application/json" className="hidden" onChange={handleImportFile} />
               </label>
-              <Button size="sm" variant="danger" icon={RotateCcw} onClick={resetDemoData}>Reset Demo Data</Button>
+              <Button size="sm" variant="danger" icon={RotateCcw} onClick={() => { if (window.confirm('Reset all local data to demo defaults?')) resetDemoData(); }}>Reset Demo Data</Button>
             </div>
             <p className="mt-3 text-[11px] text-[#64748B]">
-              Current Mode: <strong>{BUSINESS_MODES[state.businessProfile.mode]?.label}</strong> · Active Role: <strong>{state.activeRole}</strong>
+              Mode Template: <strong>{BUSINESS_MODES[state.businessProfile.mode]?.label}</strong> · Active Role: <strong>{state.activeRole}</strong> · Capabilities: <strong>{(state.capabilities || []).length}</strong>
             </p>
           </Card>
         </div>

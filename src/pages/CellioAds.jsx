@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { Plus, Megaphone, Eye, Pause, Play, Monitor, Smartphone, MousePointerClick } from 'lucide-react';
 import { useBusiness } from '../context/BusinessContext';
 import { PageHeader, Card, Button, Badge, StatusPill, Modal, formatINR } from '../components/UI';
-import { AD_PLACEMENTS, CELLIO_AREAS } from '../constants/config';
+import { AD_PLACEMENTS, CELLIO_AREAS, CELLIO_AD_CATEGORIES, CATEGORY_PLACEMENT_IDS } from '../constants/config';
 
 const RETAIL_TYPES = ['Homepage Banner', 'New Phone Launch', 'Sponsored Product', 'RePick Promotion', 'Exchange Offer', 'EMI Promotion', 'Accessories Bundle', 'Festive Campaign'];
 const REPAIR_TYPES = ['Sponsored Repair Service', 'Local Technician Promotion', 'Screen Replacement Campaign', 'Battery Replacement Campaign', 'Workshop Promotion', 'Seasonal Service Offer', 'Doorstep Repair Promotion'];
 const THEME_CLASSES = {
   royal: 'bg-gradient-to-br from-[#103FA3] via-[#1458DD] to-[#15243B] text-white',
+  festive: 'bg-gradient-to-br from-[#451A03] via-[#9A3412] to-[#15243B] text-white',
   amber: 'bg-gradient-to-br from-[#FFF3D1] via-[#FFE8A3] to-[#FFF9E6] text-[#172033] border border-[#F3DCA0]',
   'soft-blue': 'bg-gradient-to-br from-[#EFF5FF] via-[#DCE8FF] to-white text-[#172033] border border-[#DCE8FF]',
   navy: 'bg-gradient-to-br from-[#15243B] via-[#1E3A5F] to-[#103FA3] text-white',
@@ -42,36 +43,39 @@ export function CellioAds() {
       return;
     }
     const placementObj = AD_PLACEMENTS.find((p) => p.id === form.placement) || AD_PLACEMENTS[0];
+    const resolvedPlacementId = form.placement === 'cat' ? (CATEGORY_PLACEMENT_IDS[form.category] || 'CAT-HEADER-01') : placementObj.placementId;
     const camp = {
       id: genId('CMP-B'),
-      placementId: placementObj.placementId,
+      placementId: resolvedPlacementId,
       shop: state.businessProfile.name,
       ...form,
+      img: '', img2: '', mobileImg: '', freqCap: 3,
       budget: Number(form.budget) || 0,
-      spend: 0,
+      spend: null, // commercial rate TBD in pilot
       impressions: 0,
       clicks: 0,
-      targetTab: form.category === 'repair' ? 'repair' : form.category === 'used' ? 'used' : 'new',
-      status: asStatus,
-      history: [{ at: nowDate(), text: asStatus === 'Draft' ? 'Saved as draft' : 'Submitted for approval (demo)' }],
+      targetTab: form.category,
+      status: asStatus.toLowerCase(), // EXACT lowercase match for consumer ads-engine.js!
+      history: [{ at: nowDate(), status: asStatus.toLowerCase(), note: asStatus === 'draft' ? 'Saved as draft' : 'Submitted for platform review' }],
     };
     updateState((prev) => ({ ...prev, adsCampaigns: [camp, ...prev.adsCampaigns] }));
     setShowWizard(false);
     setWizardStep(1);
-    toast(`Campaign ${asStatus === 'Draft' ? 'saved as Draft' : 'submitted for approval'} & mirrored to local ad key.`, 'success');
+    toast(`Campaign ${asStatus === 'draft' ? 'saved as Draft' : 'submitted for admin review'} (lowercase contract).`, 'success');
   };
 
   const setStatus = (id, status) => {
+    const st = status.toLowerCase();
     updateState((prev) => ({
       ...prev,
       adsCampaigns: prev.adsCampaigns.map((c) =>
-        c.id === id ? { ...c, status, history: [...(c.history || []), { at: nowDate(), text: `Status → ${status}` }] } : c
+        c.id === id ? { ...c, status: st, history: [...(c.history || []), { at: nowDate(), status: st, note: `Status → ${st}` }] } : c
       ),
     }));
-    toast(`Campaign status changed to ${status}.`, 'info');
+    toast(`Campaign status changed to ${st}.`, 'info');
   };
 
-  const totalSpend = state.adsCampaigns.reduce((s, c) => s + (c.spend || 0), 0);
+  const totalSpend = state.adsCampaigns.reduce((s, c) => s + (Number(c.spend) || 0), 0);
   const totalImpr = state.adsCampaigns.reduce((s, c) => s + (c.impressions || 0), 0);
   const totalClicks = state.adsCampaigns.reduce((s, c) => s + (c.clicks || 0), 0);
   const ctr = totalImpr > 0 ? ((totalClicks / totalImpr) * 100).toFixed(1) : '0.0';
@@ -87,8 +91,8 @@ export function CellioAds() {
       />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-5">
-        <div className="card-base p-4"><div className="text-xs text-[#64748B]">Active Campaigns</div><div className="text-xl font-bold tabular text-[#1458DD] mt-1">{state.adsCampaigns.filter((c) => c.status === 'Active').length}</div></div>
-        <div className="card-base p-4"><div className="text-xs text-[#64748B]">Total Demo Spend</div><div className="text-xl font-bold tabular text-[#172033] mt-1">{formatINR(totalSpend)}</div></div>
+        <div className="card-base p-4"><div className="text-xs text-[#64748B]">Active Campaigns</div><div className="text-xl font-bold tabular text-[#1458DD] mt-1">{state.adsCampaigns.filter((c) => c.status === 'active').length}</div></div>
+        <div className="card-base p-4"><div className="text-xs text-[#64748B]">Total Demo Spend</div><div className="text-xl font-bold tabular text-[#172033] mt-1">{totalSpend > 0 ? formatINR(totalSpend) : 'Rate TBD'}</div></div>
         <div className="card-base p-4"><div className="text-xs text-[#64748B]">Impressions (Demo)</div><div className="text-xl font-bold tabular text-[#172033] mt-1">{totalImpr.toLocaleString('en-IN')}</div></div>
         <div className="card-base p-4"><div className="text-xs text-[#64748B]">Clicks / CTR</div><div className="text-xl font-bold tabular text-[#16865B] mt-1 inline-flex items-center gap-1.5"><MousePointerClick className="h-4 w-4" />{totalClicks} ({ctr}%)</div></div>
       </div>
@@ -110,17 +114,23 @@ export function CellioAds() {
                   <StatusPill status={c.status} />
                 </div>
                 <div className="text-xs text-[#64748B] tabular">
-                  Dates: {c.startDate} → {c.endDate} · Budget: <strong>{formatINR(c.budget)}</strong> · Spend: <strong>{formatINR(c.spend)}</strong>
+                  Dates: {c.startDate} → {c.endDate} · Budget: <strong>{formatINR(c.budget)}</strong> · Spend: <strong>{c.spend == null ? 'Rate TBD' : formatINR(c.spend)}</strong>
                 </div>
                 <div className="text-xs text-[#475569] tabular">
                   {c.impressions.toLocaleString('en-IN')} impressions · {c.clicks} clicks
                 </div>
               </div>
               <div className="flex flex-wrap gap-2 shrink-0">
-                {c.status === 'Draft' && <Button size="xs" onClick={() => setStatus(c.id, 'Pending Approval')}>Submit</Button>}
-                {c.status === 'Pending Approval' && <Button size="xs" variant="success" onClick={() => setStatus(c.id, 'Active')}>Approve (Demo)</Button>}
-                {c.status === 'Active' && <Button size="xs" variant="secondary" icon={Pause} onClick={() => setStatus(c.id, 'Paused')}>Pause</Button>}
-                {c.status === 'Paused' && <Button size="xs" variant="soft" icon={Play} onClick={() => setStatus(c.id, 'Active')}>Resume</Button>}
+                {c.status === 'draft' && <Button size="xs" onClick={() => setStatus(c.id, 'pending')}>Submit for Review</Button>}
+                {c.status === 'pending' && state.adminSimMode && (
+                  <>
+                    <Button size="xs" variant="success" onClick={() => setStatus(c.id, 'active')}>Admin: Approve</Button>
+                    <Button size="xs" variant="danger" onClick={() => setStatus(c.id, 'rejected')}>Admin: Reject</Button>
+                  </>
+                )}
+                {c.status === 'pending' && !state.adminSimMode && <Badge tone="amber">Awaiting Cellio Admin Review</Badge>}
+                {c.status === 'active' && <Button size="xs" variant="secondary" icon={Pause} onClick={() => setStatus(c.id, 'paused')}>Pause</Button>}
+                {c.status === 'paused' && <Button size="xs" variant="soft" icon={Play} onClick={() => setStatus(c.id, 'active')}>Resume</Button>}
               </div>
             </div>
           </Card>
@@ -140,8 +150,8 @@ export function CellioAds() {
               <Button size="sm" onClick={() => setWizardStep((s) => s + 1)}>Next Step</Button>
             ) : (
               <>
-                <Button variant="secondary" size="sm" onClick={() => submitCampaign('Draft')}>Save Draft</Button>
-                <Button size="sm" icon={Megaphone} onClick={() => submitCampaign('Pending Approval')}>Submit for Approval</Button>
+                <Button variant="secondary" size="sm" onClick={() => submitCampaign('draft')}>Save Draft</Button>
+                <Button size="sm" icon={Megaphone} onClick={() => submitCampaign('pending')}>Submit for Approval</Button>
               </>
             )}
           </>
@@ -168,7 +178,7 @@ export function CellioAds() {
               </div>
               <div className="grid sm:grid-cols-2 gap-3">
                 <div><label className="label-base">Target Area</label><select className="input-base" value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })}>{CELLIO_AREAS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></div>
-                <div><label className="label-base">Category</label><select className="input-base" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}><option value="new">New Phones</option><option value="used">RePick</option><option value="accessories">Accessories</option><option value="repair">Repair Services</option></select></div>
+                <div><label className="label-base">Category</label><select className="input-base" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{CELLIO_AD_CATEGORIES.map((cat) => <option key={cat.id} value={cat.id}>{cat.label}</option>)}</select></div>
               </div>
             </div>
           )}
@@ -182,7 +192,7 @@ export function CellioAds() {
                 <div>
                   <label className="label-base">Creative Theme</label>
                   <select className="input-base" value={form.theme} onChange={(e) => setForm({ ...form, theme: e.target.value })}>
-                    <option value="royal">Royal Blue</option><option value="amber">Soft Amber</option><option value="soft-blue">Soft Blue</option><option value="navy">Dark Navy</option><option value="emerald">Emerald</option>
+                    <option value="royal">Royal Blue</option><option value="festive">Festive</option><option value="amber">Soft Amber</option><option value="soft-blue">Soft Blue</option><option value="navy">Dark Navy</option><option value="emerald">Emerald</option>
                   </select>
                 </div>
               </div>
