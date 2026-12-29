@@ -147,14 +147,14 @@ export function Dashboard() {
   }, [m, isModuleEnabled]);
 
   const quickActions = [
-    { label: 'Add Product', icon: Plus, route: 'inventory', intent: { openAdd: true }, show: isModuleEnabled('inventory') },
-    { label: 'Create Invoice', icon: Receipt, route: 'pos', show: isModuleEnabled('pos'), tone: 'primary' },
-    { label: 'New Repair Job', icon: Wrench, route: 'repair_jobs', intent: { openNewJob: true }, show: isModuleEnabled('repair_jobs'), tone: 'amber' },
-    { label: 'Submit C2B Bid', icon: HandCoins, route: 'acquire', show: isModuleEnabled('acquire') },
-    { label: 'Post RFQ', icon: FileText, route: 'wholesale', show: isModuleEnabled('wholesale') },
-    { label: 'Buy Spare Parts', icon: Cpu, route: 'spare_parts', show: isModuleEnabled('spare_parts') },
-    { label: 'List Used Device', icon: Store, route: 'repick', show: isModuleEnabled('repick') },
-    { label: 'Collect Udhari', icon: Wallet, route: 'customers', show: isModuleEnabled('customers') },
+    { label: 'New Bill', icon: Receipt, route: 'pos', show: isModuleEnabled('pos'), tone: 'primary' },
+    { label: 'Add Stock', icon: Plus, route: 'inventory', intent: { openAdd: true }, show: isModuleEnabled('inventory') },
+    { label: 'New Repair', icon: Wrench, route: 'repair_jobs', intent: { openNewJob: true }, show: isModuleEnabled('repair_jobs'), tone: 'amber' },
+    { label: 'Udhar / Khata', icon: Wallet, route: 'customers', show: isModuleEnabled('customers') },
+    { label: 'Buy Stock', icon: FileText, route: 'wholesale', show: isModuleEnabled('wholesale') },
+    { label: 'Buy Parts', icon: Cpu, route: 'spare_parts', show: isModuleEnabled('spare_parts') },
+    { label: 'Used Bids', icon: HandCoins, route: 'acquire', show: isModuleEnabled('acquire') },
+    { label: 'Sell Used', icon: Store, route: 'repick', show: isModuleEnabled('repick') },
   ].filter((q) => q.show);
 
   const periodLabel = state.dateFilter === 'today' ? 'Today' : state.dateFilter === 'week' ? 'Last 7d' : state.dateFilter === 'month' ? 'This Month' : 'All Time';

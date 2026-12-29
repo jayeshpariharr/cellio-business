@@ -352,14 +352,26 @@ export function Layout({ children }) {
               <Menu className="h-5 w-5" />
             </button>
             <div className={isMarketplaceWS ? 'shrink-0' : 'lg:hidden shrink-0'}>
-              <button type="button" onClick={() => switchWorkspace('marketplace')} className="focus:outline-none">
+              <button type="button" onClick={() => switchWorkspace('business')} className="focus:outline-none">
                 <span className="hidden sm:inline-flex"><BrandLogo compact={!isMarketplaceWS} /></span>
                 <span className="inline-flex sm:hidden"><BrandLogo compact /></span>
               </button>
             </div>
 
-            {/* PROMINENT TWO PRIMARY WORKSPACES SWITCHER (Desktop inline; Mobile gets crisp row below header!) */}
+            {/* PROMINENT TWO PRIMARY WORKSPACES SWITCHER — My Business FIRST & Default! */}
             <div className="hidden sm:inline-flex items-center rounded-xl bg-[#EFF5FF] border border-[#DCE8FF] p-0.5 shrink-0" role="tablist" aria-label="Primary workspace">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!isMarketplaceWS}
+                onClick={() => switchWorkspace('business')}
+                className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-extrabold transition whitespace-nowrap ${
+                  !isMarketplaceWS ? 'bg-[#15243B] text-white shadow-sm' : 'text-[#172033] hover:bg-white/70'
+                }`}
+              >
+                <Building2 className={`h-3.5 w-3.5 ${!isMarketplaceWS ? 'text-[#FFB800]' : ''}`} />
+                <span>My Business</span>
+              </button>
               <button
                 type="button"
                 role="tab"
@@ -376,18 +388,6 @@ export function Layout({ children }) {
                     {cartQtyCount}
                   </span>
                 )}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={!isMarketplaceWS}
-                onClick={() => switchWorkspace('business')}
-                className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-extrabold transition whitespace-nowrap ${
-                  !isMarketplaceWS ? 'bg-[#15243B] text-white shadow-sm' : 'text-[#172033] hover:bg-white/70'
-                }`}
-              >
-                <Building2 className={`h-3.5 w-3.5 ${!isMarketplaceWS ? 'text-[#FFB800]' : ''}`} />
-                <span>My Business</span>
               </button>
             </div>
 
@@ -566,9 +566,21 @@ export function Layout({ children }) {
           </div>
         </header>
 
-        {/* Mobile Primary Workspace Switcher (Dedicated clean row — zero header overlap at 360px/390px!) */}
+        {/* Mobile Primary Workspace Switcher — My Business FIRST & Default! */}
         <div className="sm:hidden bg-white border-b border-[#E2E8F0] px-3 py-2 no-print">
           <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#EFF5FF] border border-[#DCE8FF] p-0.5" role="tablist" aria-label="Mobile primary workspace">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isMarketplaceWS}
+              onClick={() => switchWorkspace('business')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-[10px] py-2 text-xs font-extrabold transition ${
+                !isMarketplaceWS ? 'bg-[#15243B] text-white shadow-sm' : 'text-[#172033]'
+              }`}
+            >
+              <Building2 className={`h-3.5 w-3.5 ${!isMarketplaceWS ? 'text-[#FFB800]' : ''}`} />
+              <span>My Business</span>
+            </button>
             <button
               type="button"
               role="tab"
@@ -585,18 +597,6 @@ export function Layout({ children }) {
                   {cartQtyCount}
                 </span>
               )}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!isMarketplaceWS}
-              onClick={() => switchWorkspace('business')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-[10px] py-2 text-xs font-extrabold transition ${
-                !isMarketplaceWS ? 'bg-[#15243B] text-white shadow-sm' : 'text-[#172033]'
-              }`}
-            >
-              <Building2 className={`h-3.5 w-3.5 ${!isMarketplaceWS ? 'text-[#FFB800]' : ''}`} />
-              <span>My Business</span>
             </button>
           </div>
         </div>
