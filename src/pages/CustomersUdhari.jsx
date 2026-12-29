@@ -1,13 +1,62 @@
-import React, { useState, useMemo } from 'react';
-import { Plus, IndianRupee, Printer, MessageSquare, Users } from 'lucide-react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { Plus, IndianRupee, Printer, MessageSquare, Users, Wallet, AlertCircle, RefreshCw } from 'lucide-react';
 import { useBusiness } from '../context/BusinessContext';
 import {
   PageHeader, Card, Button, Badge, SearchInput, Tabs, Modal, PrintPreviewModal, formatINR,
 } from '../components/UI';
+import { cellioApi, isLiveMode, getStoredToken } from '../utils/cellioBackendClient';
 
 export function CustomersUdhari() {
   const { state, updateState, receiveUdhariPayment, can, toast, genId, nowDate } = useBusiness();
-  const [tab, setTab] = useState('directory'); // directory | udhari
+  const [tab, setTab] = useState('directory'); // directory | udhari | khata
+  const [khataAccounts, setKhataAccounts] = useState([]);
+  const [khataErr, setKhataErr] = useState('');
+  const [khataLoading, setKhataLoading] = useState(false);
+  const [khataModal, setKhataModal] = useState(null); // { account, type: 'debit'|'payment' }
+  const [khataAmt, setKhataAmt] = useState('');
+  const [khataNote, setKhataNote] = useState('');
+  const live = isLiveMode();
+
+  const loadKhata = useCallback(async () => {
+    if (!live) return;
+    const token = getStoredToken();
+    if (!token) {
+      setKhataErr('Sign in under Settings → Environment & API to manage live Digital Khata credit accounts.');
+      return;
+    }
+    setKhataLoading(true);
+    setKhataErr('');
+    try {
+      const data = await cellioApi.getKhata(token);
+      setKhataAccounts(data || []);
+    } catch (err) {
+      setKhataErr(`Could not load Digital Khata: ${err.message}`);
+    } finally {
+      setKhataLoading(false);
+    }
+  }, [live]);
+
+  useEffect(() => {
+    if (tab === 'khata' && live) loadKhata();
+  }, [tab, live, loadKhata]);
+
+  const handleKhataSubmit = async () => {
+    if (!khataModal || !khataAmt) return;
+    try {
+      const res = await cellioApi.postKhataEntry(getStoredToken(), khataModal.account.id, {
+        type: khataModal.type,
+        amountPaise: Math.round(Number(khataAmt) * 100),
+        note: khataNote.trim(),
+      });
+      toast(`Khata ${khataModal.type} recorded. Available credit: ${formatINR(res.availableCreditPaise / 100)}`, 'success');
+      setKhataModal(null);
+      setKhataAmt('');
+      setKhataNote('');
+      await loadKhata();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [payCust, setPayCust] = useState(null);
@@ -68,10 +117,38 @@ export function CustomersUdhari() {
           tabs={[
             { id: 'directory', label: 'All Customers', count: state.customers.length, icon: Users },
             { id: 'udhari', label: 'Udhari Due', count: state.customers.filter((c) => c.udhari > 0).length, icon: IndianRupee },
+            { id: 'khata', label: 'Digital Khata (B2B)', count: live ? khataAccounts.length : undefined, icon: Wallet },
           ]}
         />
       </div>
 
+      {tab === 'khata' ? (
+        !live ? (
+          <Card><div className="py-4 text-xs text-[#475569]"><strong>Demo Mode:</strong> Live server-enforced B2B Digital Khata credit limits require switching to a connected environment inside <strong>Settings → Environment &amp; API</strong>.</div></Card>
+        ) : khataErr ? (
+          <Card><div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#991B1B]"><div className="flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" /><span>{khataErr}</span></div><Button size="xs" variant="danger" onClick={loadKhata}>Retry</Button></div></Card>
+        ) : khataLoading ? (
+          <Card><div className="py-4 text-xs text-[#64748B]">Loading Digital Khata accounts...</div></Card>
+        ) : khataAccounts.length === 0 ? (
+          <Card><div className="py-4 text-xs text-[#64748B] flex items-center justify-between"><span>No active B2B Khata credit accounts for this business.</span><Button size="xs" variant="secondary" icon={RefreshCw} onClick={loadKhata}>Refresh</Button></div></Card>
+        ) : (
+          <div className="space-y-3">
+            {khataAccounts.map((a) => (
+              <Card key={a.id} title={a.counterpartyLabel} subtitle={`Account ${a.id} • Status: ${a.status}`} action={<Button size="xs" variant="secondary" icon={RefreshCw} onClick={loadKhata}>Refresh</Button>}>
+                <div className="grid sm:grid-cols-3 gap-3 text-xs mb-3">
+                  <div className="rounded-xl bg-[#F8FAFD] border border-[#E2E8F0] p-3"><div className="text-[#64748B]">Credit Limit</div><div className="text-lg font-extrabold tabular">{formatINR(a.creditLimitPaise / 100)}</div></div>
+                  <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3"><div className="text-[#991B1B]">Outstanding</div><div className="text-lg font-extrabold tabular text-[#C93636]">{formatINR(a.outstandingPaise / 100)}</div></div>
+                  <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3"><div className="text-[#16865B]">Available Credit</div><div className="text-lg font-extrabold tabular text-[#16865B]">{formatINR(a.availableCreditPaise / 100)}</div></div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="xs" onClick={() => setKhataModal({ account: a, type: 'debit' })}>Record Credit Purchase</Button>
+                  <Button size="xs" variant="success" onClick={() => setKhataModal({ account: a, type: 'payment' })}>Record Repayment</Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )
+      ) : (
       <Card bodyClass="p-0">
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
@@ -119,6 +196,16 @@ export function CustomersUdhari() {
           </table>
         </div>
       </Card>
+      )}
+
+      <Modal open={!!khataModal} onClose={() => setKhataModal(null)} title={khataModal ? `${khataModal.type === 'debit' ? 'Record Credit Purchase' : 'Record Repayment'} — ${khataModal.account.counterpartyLabel}` : ''} size="sm">
+        <div className="space-y-3 text-xs">
+          {khataModal && <div className="text-[#475569]">Available Credit: <strong className="text-[#16865B]">{formatINR(khataModal.account.availableCreditPaise / 100)}</strong></div>}
+          <div><label className="label-base">Amount (₹) *</label><input type="number" className="input-base tabular" value={khataAmt} onChange={(e) => setKhataAmt(e.target.value)} placeholder="5000" /></div>
+          <div><label className="label-base">Note</label><input className="input-base" value={khataNote} onChange={(e) => setKhataNote(e.target.value)} placeholder="Batch / UPI ref" /></div>
+          <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setKhataModal(null)}>Cancel</Button><Button variant={khataModal?.type === 'payment' ? 'success' : 'primary'} onClick={handleKhataSubmit}>Submit Entry</Button></div>
+        </div>
+      </Modal>
 
       <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add Customer" size="sm">
         <form onSubmit={handleAdd} className="space-y-3">

@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import {
-  Shield, Layers, Building2, Globe, Database, RotateCcw, Download, Upload, Plus, Store, CheckCircle2,
+  Shield, Layers, Building2, Globe, Database, RotateCcw, Download, Upload, Plus, Store, CheckCircle2, Server, LogOut,
 } from 'lucide-react';
+import {
+  cellioApi, ENV_DEFAULTS, getEnvironment, setEnvironment, getApiBase, setApiBase, getStoredToken, setStoredToken,
+} from '../utils/cellioBackendClient';
 import { useBusiness } from '../context/BusinessContext';
 import { PageHeader, Card, Button, Badge, Tabs } from '../components/UI';
 import { ALL_MODULES, BUSINESS_CAPABILITIES, BUSINESS_MODES, ROLES, DEFAULT_PERMISSION_MATRIX } from '../constants/config';
@@ -13,7 +16,12 @@ export function Settings() {
     switchDemoPreset, exportBackupJSON, importBackupJSON, resetDemoData, toast, genId,
   } = useBusiness();
 
-  const [tab, setTab] = useState('profile'); // profile | capabilities | rbac | branches | data
+  const [tab, setTab] = useState('profile'); // profile | capabilities | rbac | branches | data | env
+  const [envMode, setEnvMode] = useState(getEnvironment());
+  const [apiUrl, setApiUrl] = useState(getApiBase() || ENV_DEFAULTS.development);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPass, setLoginPass] = useState('');
+  const [envStatus, setEnvStatus] = useState({ state: 'idle', msg: '', user: null });
   const [newBranch, setNewBranch] = useState({ name: '', city: 'Vapi', type: 'Retail + Repair' });
   const [prof, setProf] = useState({
     name: state.businessProfile.name,
@@ -77,6 +85,7 @@ export function Settings() {
           { id: 'rbac', label: 'Roles & Admin Sim', icon: Shield },
           { id: 'branches', label: 'Branches & Tax', icon: Building2 },
           { id: 'data', label: 'Language & Backup', icon: Database },
+          { id: 'env', label: 'Environment & API', icon: Server },
         ]}
       />
 
@@ -273,6 +282,96 @@ export function Settings() {
             </p>
           </Card>
         </div>
+      )}
+      {tab === 'env' && (
+        <Card title="Environment & Developer API Settings" subtitle="Explicitly select Demo, Development, Staging, or Production. Live modes never silently fall back to demo data.">
+          <div className="space-y-4 text-xs">
+            <div className="grid sm:grid-cols-4 gap-2">
+              {Object.keys(ENV_DEFAULTS).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    setEnvMode(m);
+                    setEnvironment(m);
+                    const nextUrl = ENV_DEFAULTS[m] || '';
+                    if (nextUrl) {
+                      setApiUrl(nextUrl);
+                      setApiBase(nextUrl);
+                    } else {
+                      setApiBase('');
+                    }
+                    setEnvStatus({ state: 'idle', msg: `Environment switched to ${m.toUpperCase()}.`, user: null });
+                  }}
+                  className={`rounded-xl border px-3 py-2.5 text-left font-bold capitalize cursor-pointer transition ${envMode === m ? 'border-[#1458DD] bg-[#EFF5FF] text-[#103FA3]' : 'border-[#E2E8F0] bg-white text-[#475569]'}`}
+                >
+                  {m}
+                  <div className="text-[10px] font-normal text-[#64748B] truncate mt-0.5">{m === 'demo' ? 'Isolated browser demo' : ENV_DEFAULTS[m]}</div>
+                </button>
+              ))}
+            </div>
+
+            {envMode !== 'demo' && (
+              <>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="url"
+                    value={apiUrl}
+                    onChange={(e) => setApiUrl(e.target.value)}
+                    placeholder="https://api.example.com/api/v1"
+                    className="input-base flex-1 font-mono text-[11px]"
+                  />
+                  <Button
+                    size="sm"
+                    onClick={async () => {
+                      setApiBase(apiUrl);
+                      setEnvStatus({ state: 'checking', msg: 'Checking server health...', user: null });
+                      try {
+                        const h = await cellioApi.health(apiUrl);
+                        setEnvStatus({ state: 'ok', msg: `Online • v${h.version} • env=${h.environment} • ${h.businesses} businesses • postgresConfigured=${h.postgresConfigured}`, user: null });
+                      } catch (err) {
+                        setEnvStatus({ state: 'error', msg: `Connection failed: ${err.message}. Live mode stays disconnected (no silent demo fallback).`, user: null });
+                      }
+                    }}
+                  >
+                    Test Health
+                  </Button>
+                </div>
+
+                <form
+                  className="grid sm:grid-cols-3 gap-2 pt-2 border-t border-[#E2E8F0]"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setApiBase(apiUrl);
+                    try {
+                      const auth = await cellioApi.login(loginEmail.trim(), loginPass, apiUrl);
+                      setStoredToken(auth.token);
+                      setEnvStatus({ state: 'ok', msg: `Signed in as ${auth.user.fullName} (${auth.user.role})`, user: auth.user });
+                      toast('Backend session authenticated.', 'success');
+                    } catch (err) {
+                      setEnvStatus({ state: 'error', msg: `Sign-in failed: ${err.message}`, user: null });
+                    }
+                  }}
+                >
+                  <input type="email" required value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} placeholder="Business account email" className="input-base" />
+                  <input type="password" required value={loginPass} onChange={(e) => setLoginPass(e.target.value)} placeholder="Password" className="input-base" />
+                  <div className="flex gap-2">
+                    <Button type="submit" size="sm" className="flex-1">Sign In to API</Button>
+                    {getStoredToken() && (
+                      <Button type="button" size="sm" variant="danger" icon={LogOut} onClick={() => { setStoredToken(null); setEnvStatus({ state: 'idle', msg: 'API token cleared.', user: null }); }}>Clear</Button>
+                    )}
+                  </div>
+                </form>
+              </>
+            )}
+
+            {envStatus.msg && (
+              <div className={`rounded-xl px-3 py-2 font-semibold ${envStatus.state === 'error' ? 'bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]' : envStatus.state === 'ok' ? 'bg-[#ECFDF5] text-[#16865B] border border-[#A7F3D0]' : 'bg-[#EFF5FF] text-[#103FA3] border border-[#DCE8FF]'}`}>
+                {envStatus.msg}
+              </div>
+            )}
+          </div>
+        </Card>
       )}
     </div>
   );
