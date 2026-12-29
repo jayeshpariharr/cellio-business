@@ -1,7 +1,19 @@
 import React, { useMemo, useState } from 'react';
-import { Truck, CheckCircle2, PackageCheck, FileText, CreditCard, XCircle, Wrench, Send } from 'lucide-react';
+import { Truck, CheckCircle2, PackageCheck, FileText, CreditCard, XCircle, Wrench, Send, ShoppingBag } from 'lucide-react';
 import { useBusiness } from '../context/BusinessContext';
 import { PageHeader, Card, Button, Badge, Tabs, formatINR } from '../components/UI';
+
+const BUY_NOW_ORDERS_KEY = 'cellio_buy_now_orders_v1';
+const FULFILMENT_STEPS = [
+  ['accepted', 'Accept Order'],
+  ['stockConfirmed', 'Confirm Stock'],
+  ['devicePrepared', 'Prepare Device'],
+  ['giftsAdded', 'Add Selected Gifts'],
+  ['invoiced', 'Generate Invoice'],
+  ['packed', 'Pack Order'],
+  ['handedOver', 'Handover to Delivery Partner'],
+  ['completed', 'Complete Fulfilment'],
+];
 
 const STATUS_BADGE = {
   placed: 'amber',
@@ -25,7 +37,25 @@ export function OrdersHub() {
     recordB2BOrderInvoice, recordB2BOrderPayment, updateReservationStatus,
     transitionServiceOrder,
   } = useBusiness();
-  const [tab, setTab] = useState('all'); // all | purchases | sales | services | part_requests | holds
+  const [tab, setTab] = useState('all'); // all | buy_now | purchases | sales | services | part_requests | holds
+  const [buyNowOrders, setBuyNowOrders] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(BUY_NOW_ORDERS_KEY) || '[]'); } catch { return []; }
+  });
+
+  const advanceBuyNowStep = (orderId, stepKey) => {
+    const next = buyNowOrders.map((o) => {
+      if (o.id !== orderId) return o;
+      const steps = { ...(o.steps || {}), [stepKey]: true };
+      const allDone = FULFILMENT_STEPS.every(([k]) => steps[k]);
+      return {
+        ...o,
+        steps,
+        status: allDone ? 'completed' : (stepKey === 'handedOver' ? 'dispatched' : 'in_progress'),
+      };
+    });
+    setBuyNowOrders(next);
+    try { localStorage.setItem(BUY_NOW_ORDERS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  };
 
   const orders = state.b2bOrders || [];
   const holds = state.reservations || [];
@@ -50,6 +80,7 @@ export function OrdersHub() {
         onChange={setTab}
         tabs={[
           { id: 'all', label: 'All B2B Orders', count: orders.length },
+          { id: 'buy_now', label: 'Buy Now Orders', count: buyNowOrders.length, icon: ShoppingBag },
           { id: 'purchases', label: 'Wholesale Purchases', count: orders.filter((o) => o.direction === 'purchase').length },
           { id: 'sales', label: 'Incoming Sales', count: orders.filter((o) => o.direction === 'sale').length },
           { id: 'services', label: 'B2B Service Orders', count: serviceOrders.length, icon: Wrench },
@@ -58,7 +89,53 @@ export function OrdersHub() {
         ]}
       />
 
-      {tab === 'services' ? (
+      {tab === 'buy_now' ? (
+        <div className="space-y-3">
+          {buyNowOrders.length === 0 ? (
+            <Card><div className="py-6 text-center text-xs text-[#64748B]">No customer Buy Now orders yet. Confirm one from the Consumer Product Detail Page to see the 8-step fulfilment workflow here.</div></Card>
+          ) : buyNowOrders.map((ord) => {
+            const doneCount = FULFILMENT_STEPS.filter(([k]) => ord.steps?.[k]).length;
+            return (
+              <Card key={ord.id}>
+                <div className="space-y-3 text-xs">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-extrabold text-[#103FA3]">{ord.id}</span>
+                        <Badge tone={ord.status === 'completed' ? 'green' : ord.status === 'dispatched' ? 'blue' : 'amber'}>{ord.status}</Badge>
+                        <Badge tone="slate">{doneCount}/8 steps</Badge>
+                      </div>
+                      <div className="text-sm font-bold text-[#172033]">{ord.productName} ({ord.variant})</div>
+                      <div className="text-[#475569]">Merchant: <strong>{ord.merchantName}</strong> ({ord.merchantArea}) · Buyer: {ord.customerName}</div>
+                      <div className="text-[#64748B]">{ord.deliveryMode} · Payment: {ord.paymentMode} · Gifts: {(ord.gifts || []).length ? ord.gifts.join(', ') : 'None'}</div>
+                    </div>
+                    <div className="text-right tabular">
+                      <div className="text-lg font-extrabold text-[#172033]">{formatINR(ord.finalPrice)}</div>
+                      <div className="text-[11px] text-[#16865B] font-semibold">Locked Offer</div>
+                    </div>
+                  </div>
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-2 border-t border-[#F1F5F9]">
+                    {FULFILMENT_STEPS.map(([key, label], idx) => {
+                      const done = Boolean(ord.steps?.[key]);
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          disabled={done}
+                          onClick={() => advanceBuyNowStep(ord.id, key)}
+                          className={`rounded-xl border px-3 py-2 text-left font-bold transition ${done ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#16865B]' : 'bg-white border-[#CBD5E1] text-[#172033] hover:border-[#1458DD] hover:bg-[#EFF5FF] cursor-pointer'}`}
+                        >
+                          {done ? '✓ ' : `${idx + 1}. `}{label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      ) : tab === 'services' ? (
         <div className="space-y-3">
           {serviceOrders.length === 0 ? (
             <Card><div className="py-6 text-center text-xs text-[#64748B]">No B2B service orders yet. Request one from Marketplace → B2B Services.</div></Card>
