@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Plus, Upload, Download, Store, ChevronDown, ChevronRight, ArrowLeftRight,
-  AlertTriangle, History, Barcode, CheckCircle2, ShieldAlert,
+  AlertTriangle, History, Barcode, CheckCircle2, ShieldAlert, ScanBarcode, ShieldCheck,
 } from 'lucide-react';
 import { useBusiness } from '../context/BusinessContext';
 import {
@@ -9,6 +9,12 @@ import {
   formatINR, downloadCSV,
 } from '../components/UI';
 import { PRODUCT_CATEGORIES, CATEGORY_SCHEMAS, STOCK_STATE_TRANSITIONS } from '../constants/config';
+import {
+  DEFAULT_POLICY_TEMPLATES,
+  lookupCatalogueByBarcodeOrQuery,
+  generateInternalBarcode,
+  validatePolicyAssignment,
+} from '../utils/policyEngine';
 
 // RFC-4180 aware single-line CSV splitter (handles quoted commas cleanly)
 function parseCSVLine(line) {
@@ -43,10 +49,15 @@ export function RetailInventory() {
 
   const [newForm, setNewForm] = useState({
     brand: '', model: '', category: 'Smartphone', serialized: true, serialType: 'imei',
-    variantLabel: '', sku: '', barcode: '', specs: {},
-    mrp: '', purchasePrice: '', sellingPrice: '', imei1: '', imei2: '', serial: '',
+    variantLabel: '', ram: '', storage: '', color: '', sku: '', barcode: '', internalBarcode: '', specs: {},
+    mrp: '', purchasePrice: '', landedCost: '', sellingPrice: '', imei1: '', imei2: '', serial: '', bulkImeis: '',
+    supplierId: '', purchaseInvoice: '', purchaseDate: new Date().toISOString().slice(0, 10), batchNo: '',
+    hsn: '8517', warranty: '1 Year Brand Warranty', assignedPolicyIds: [],
     qty: 5, reorderLevel: 2, taxRate: 18, branchId: 'b1', location: 'Shelf A1', condition: 'Sealed New',
   });
+  const [barcodeLookup, setBarcodeLookup] = useState('');
+  const [lookupHits, setLookupHits] = useState([]);
+  const [lookupMsg, setLookupMsg] = useState('');
   const [unitForm, setUnitForm] = useState({ imei1: '', imei2: '', serial: '', qty: 5, branchId: 'b1', location: 'Shelf A2', condition: 'Sealed New', cost: '' });
   const [transferBranch, setTransferBranch] = useState('b2');
   const [csvText, setCsvText] = useState('brand,model,category,variant,imei1,purchasePrice,sellingPrice\nRealme,Realme P3 5G,New Phone,8/128GB Green,865500001122334,14200,16499');
@@ -106,16 +117,96 @@ export function RetailInventory() {
       .sort((a, b) => b.ageDays - a.ageDays);
   }, [allUnits]);
 
+  const handleCatalogueFetch = (rawQuery) => {
+    const q = (rawQuery ?? barcodeLookup).trim();
+    if (!q) {
+      setLookupHits([]);
+      setLookupMsg('');
+      return;
+    }
+    const res = lookupCatalogueByBarcodeOrQuery(q, state.products, state.deviceModels || [], state.deviceVariants || []);
+    setLookupHits(res.matches);
+    if (res.found) {
+      setLookupMsg(`Found ${res.matches.length} match(es) from ${res.source === 'merchant_inventory' ? 'your inventory' : 'Cellio Master Catalogue'}. Tap to autofill.`);
+    } else {
+      setLookupMsg('No matching barcode/model in local inventory or Master Catalogue — enter verified details manually.');
+    }
+  };
+
+  const applyCatalogueMatch = (m) => {
+    const nextSku = m.sku || `${(m.brand || 'ITM').slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+    const nextSpecs = { ...(m.specs || {}) };
+    if (m.ram) nextSpecs.ram = m.ram;
+    if (m.storage) nextSpecs.storage = m.storage;
+    if (m.color) nextSpecs.color = m.color;
+    const schema = CATEGORY_SCHEMAS[m.category] || CATEGORY_SCHEMAS.Smartphone;
+    setNewForm((f) => ({
+      ...f,
+      brand: m.brand || f.brand,
+      model: m.model || f.model,
+      category: m.category || f.category,
+      serialType: schema.serialType,
+      serialized: schema.serialType !== 'none',
+      variantLabel: m.variantLabel || f.variantLabel,
+      ram: m.ram || f.ram,
+      storage: m.storage || f.storage,
+      color: m.color || f.color,
+      sku: m.sku || f.sku,
+      barcode: m.barcode || barcodeLookup.trim() || f.barcode,
+      internalBarcode: m.internalBarcode || generateInternalBarcode(m.brand, m.model, nextSku),
+      hsn: m.hsn || f.hsn,
+      taxRate: m.taxRate ?? f.taxRate,
+      mrp: m.mrp || f.mrp,
+      purchasePrice: m.purchasePrice || f.purchasePrice,
+      landedCost: m.purchasePrice || f.landedCost,
+      sellingPrice: m.sellingPrice || f.sellingPrice,
+      warranty: m.warranty || f.warranty,
+      assignedPolicyIds: m.assignedPolicyIds || f.assignedPolicyIds,
+      specs: nextSpecs,
+    }));
+    setLookupMsg(`Autofilled ${m.brand} ${m.model} (${m.variantLabel}). Now scan IMEI(s) & confirm landed cost.`);
+  };
+
   const handleAddProduct = (e) => {
     e.preventDefault();
     if (!newForm.brand || !newForm.model || !newForm.sellingPrice) {
       toast('Brand, model & selling price are required.', 'error');
       return;
     }
-    const res = addRetailProduct(newForm);
+    const mergedSpecs = {
+      ...(newForm.specs || {}),
+      ...(newForm.ram ? { ram: newForm.ram } : {}),
+      ...(newForm.storage ? { storage: newForm.storage } : {}),
+      ...(newForm.color ? { color: newForm.color } : {}),
+    };
+    const internalBarcode = newForm.internalBarcode || generateInternalBarcode(newForm.brand, newForm.model, newForm.sku);
+    const bulkList = String(newForm.bulkImeis || '')
+      .split(/[\n,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const extraSeen = new Set();
+    const res = addRetailProduct({
+      ...newForm,
+      specs: mergedSpecs,
+      internalBarcode,
+      landedCost: Number(newForm.landedCost) || Number(newForm.purchasePrice) || 0,
+    }, extraSeen);
     if (res.ok) {
+      if (bulkList.length > 0) {
+        toast(`Saved primary unit + ${bulkList.length} bulk IMEI(s) into inventory.`, 'success');
+      }
       setShowAdd(false);
-      setNewForm({ ...newForm, brand: '', model: '', variantLabel: '', imei1: '', imei2: '', serial: '', sku: '', barcode: '', purchasePrice: '', sellingPrice: '', mrp: '' });
+      setBarcodeLookup('');
+      setLookupHits([]);
+      setLookupMsg('');
+      setNewForm({
+        brand: '', model: '', category: 'Smartphone', serialized: true, serialType: 'imei',
+        variantLabel: '', ram: '', storage: '', color: '', sku: '', barcode: '', internalBarcode: '', specs: {},
+        mrp: '', purchasePrice: '', landedCost: '', sellingPrice: '', imei1: '', imei2: '', serial: '', bulkImeis: '',
+        supplierId: '', purchaseInvoice: '', purchaseDate: new Date().toISOString().slice(0, 10), batchNo: '',
+        hsn: '8517', warranty: '1 Year Brand Warranty', assignedPolicyIds: [],
+        qty: 5, reorderLevel: 2, taxRate: 18, branchId: 'b1', location: 'Shelf A1', condition: 'Sealed New',
+      });
     }
   };
 
@@ -536,9 +627,44 @@ export function RetailInventory() {
         </div>
       )}
 
-      {/* Add Stock Modal */}
-      <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add New Product / Stock" size="lg">
+      {/* Guided IMEI & Barcode-First Onboarding Modal */}
+      <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add New Product / Stock (IMEI & Barcode First)" size="xl">
         <form onSubmit={handleAddProduct} className="space-y-4">
+          {/* Step 1: Barcode / Model Lookup from Master Catalogue */}
+          <div className="rounded-xl border-2 border-[#DCE8FF] bg-[#EFF5FF]/60 p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-[#103FA3]">
+              <span className="flex items-center gap-1.5"><ScanBarcode className="h-4 w-4" /> Step 1: Scan Box Barcode / Search Cellio Master Catalogue</span>
+              <span className="text-[10px] font-semibold text-[#64748B]">Box barcode = model/variant · IMEI = unique unit</span>
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={barcodeLookup}
+                onChange={(e) => { setBarcodeLookup(e.target.value); handleCatalogueFetch(e.target.value); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleCatalogueFetch(barcodeLookup); } }}
+                placeholder="Scan box barcode, SKU, model code (e.g. A2633), or phone name..."
+                className="input-base flex-1 bg-white"
+              />
+              <Button type="button" size="sm" variant="secondary" onClick={() => handleCatalogueFetch(barcodeLookup)}>Fetch</Button>
+            </div>
+            {lookupMsg && <div className="text-[11px] font-medium text-[#103FA3]">{lookupMsg}</div>}
+            {lookupHits.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {lookupHits.map((m, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => applyCatalogueMatch(m)}
+                    className="rounded-lg border border-[#1458DD]/40 bg-white px-2.5 py-1.5 text-left text-[11px] hover:bg-[#1458DD] hover:text-white transition cursor-pointer"
+                  >
+                    <strong>{m.brand} {m.model}</strong> · {m.variantLabel}
+                    <span className="ml-1 opacity-75">({m.source === 'merchant_inventory' ? 'Your Stock' : 'Catalogue'})</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="grid sm:grid-cols-3 gap-3">
             <div><label className="label-base">Brand *</label><input className="input-base" required value={newForm.brand} onChange={(e) => setNewForm({ ...newForm, brand: e.target.value })} placeholder="e.g. Samsung" /></div>
             <div><label className="label-base">Model *</label><input className="input-base" required value={newForm.model} onChange={(e) => setNewForm({ ...newForm, model: e.target.value })} placeholder="e.g. Galaxy A36 5G" /></div>
@@ -547,21 +673,40 @@ export function RetailInventory() {
               <select className="input-base" value={newForm.category} onChange={(e) => {
                 const c = e.target.value;
                 const schema = CATEGORY_SCHEMAS[c] || CATEGORY_SCHEMAS.Smartphone;
-                setNewForm({ ...newForm, category: c, serialType: schema.serialType, serialized: schema.serialType !== 'none', specs: {} });
+                setNewForm({ ...newForm, category: c, serialType: schema.serialType, serialized: schema.serialType !== 'none', specs: {}, assignedPolicyIds: [] });
               }}>
                 {PRODUCT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div><label className="label-base">Variant Label</label><input className="input-base" value={newForm.variantLabel} onChange={(e) => setNewForm({ ...newForm, variantLabel: e.target.value })} placeholder="e.g. 8/128GB · Awesome Lime" /></div>
+            <div><label className="label-base">RAM</label><input className="input-base" value={newForm.ram} onChange={(e) => setNewForm({ ...newForm, ram: e.target.value })} placeholder="e.g. 8GB" /></div>
+            <div><label className="label-base">Storage</label><input className="input-base" value={newForm.storage} onChange={(e) => setNewForm({ ...newForm, storage: e.target.value })} placeholder="e.g. 128GB" /></div>
+            <div><label className="label-base">Colour</label><input className="input-base" value={newForm.color} onChange={(e) => setNewForm({ ...newForm, color: e.target.value })} placeholder="e.g. Midnight Blue" /></div>
             <div><label className="label-base">SKU</label><input className="input-base" value={newForm.sku} onChange={(e) => setNewForm({ ...newForm, sku: e.target.value })} placeholder="Auto-generated if blank" /></div>
-            <div><label className="label-base">Barcode</label><input className="input-base" value={newForm.barcode} onChange={(e) => setNewForm({ ...newForm, barcode: e.target.value })} placeholder="Scan or enter barcode" /></div>
-            <div><label className="label-base">MRP (₹)</label><input className="input-base" type="number" value={newForm.mrp} onChange={(e) => setNewForm({ ...newForm, mrp: e.target.value })} /></div>
-            <div><label className="label-base">Purchase Price (₹)</label><input className="input-base" type="number" value={newForm.purchasePrice} onChange={(e) => setNewForm({ ...newForm, purchasePrice: e.target.value })} /></div>
-            <div><label className="label-base">Selling Price (₹) *</label><input className="input-base" type="number" required value={newForm.sellingPrice} onChange={(e) => setNewForm({ ...newForm, sellingPrice: e.target.value })} /></div>
+            <div><label className="label-base">Product Box Barcode (Model)</label><input className="input-base font-mono" value={newForm.barcode} onChange={(e) => setNewForm({ ...newForm, barcode: e.target.value })} placeholder="EAN/UPC (not unique per unit)" /></div>
+            <div><label className="label-base">Internal Cellio Barcode</label><input className="input-base font-mono" value={newForm.internalBarcode || generateInternalBarcode(newForm.brand, newForm.model, newForm.sku)} onChange={(e) => setNewForm({ ...newForm, internalBarcode: e.target.value })} /></div>
+            <div><label className="label-base">HSN Code</label><input className="input-base font-mono" value={newForm.hsn} onChange={(e) => setNewForm({ ...newForm, hsn: e.target.value })} /></div>
+            <div><label className="label-base">GST Rate (%)</label><input className="input-base tabular" type="number" min="0" max="28" value={newForm.taxRate} onChange={(e) => setNewForm({ ...newForm, taxRate: Number(e.target.value) })} /></div>
+          </div>
+
+          {/* Purchase, Landed Cost & Pricing */}
+          <div className="grid sm:grid-cols-3 lg:grid-cols-6 gap-2.5 rounded-xl bg-slate-50 p-3 border border-[#E2E8F0]">
+            <div>
+              <label className="label-base">Supplier</label>
+              <select className="input-base text-xs" value={newForm.supplierId} onChange={(e) => setNewForm({ ...newForm, supplierId: e.target.value })}>
+                <option value="">Select Supplier</option>
+                {state.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </div>
+            <div><label className="label-base">Purchase Inv #</label><input className="input-base text-xs font-mono" value={newForm.purchaseInvoice} onChange={(e) => setNewForm({ ...newForm, purchaseInvoice: e.target.value })} placeholder="e.g. SUP-881" /></div>
+            <div><label className="label-base">Purchase Date</label><input className="input-base text-xs" type="date" value={newForm.purchaseDate} onChange={(e) => setNewForm({ ...newForm, purchaseDate: e.target.value })} /></div>
+            <div><label className="label-base">Purchase Price (₹)</label><input className="input-base text-xs tabular" type="number" value={newForm.purchasePrice} onChange={(e) => setNewForm({ ...newForm, purchasePrice: e.target.value, landedCost: newForm.landedCost || e.target.value })} /></div>
+            <div><label className="label-base">Landed Cost (₹)</label><input className="input-base text-xs tabular" type="number" value={newForm.landedCost} onChange={(e) => setNewForm({ ...newForm, landedCost: e.target.value })} /></div>
+            <div><label className="label-base">Selling Price (₹) *</label><input className="input-base text-xs tabular" type="number" required value={newForm.sellingPrice} onChange={(e) => setNewForm({ ...newForm, sellingPrice: e.target.value })} /></div>
           </div>
 
           <label className="flex items-center gap-2 text-xs font-semibold text-[#172033]">
-            <input type="checkbox" checked={newForm.serialized} onChange={(e) => setNewForm({ ...newForm, serialized: e.target.checked })} />
+            <input type="checkbox" checked={newForm.serialized} onChange={(e) => setNewForm({ ...newForm, serialized: e.target.checked, serialType: e.target.checked ? 'imei' : 'none' })} />
             Serialized IMEI tracking (disable for chargers, tempered glass, cases, etc.)
           </label>
 
@@ -578,10 +723,22 @@ export function RetailInventory() {
           )}
 
           {newForm.serialType === 'imei' ? (
-            <div className="grid sm:grid-cols-3 gap-3 rounded-xl bg-slate-50 p-3 border border-[#E2E8F0]">
-              <div><label className="label-base">IMEI 1</label><input className="input-base font-mono" value={newForm.imei1} onChange={(e) => setNewForm({ ...newForm, imei1: e.target.value })} placeholder="15-digit IMEI" /></div>
-              <div><label className="label-base">IMEI 2 (optional)</label><input className="input-base font-mono" value={newForm.imei2} onChange={(e) => setNewForm({ ...newForm, imei2: e.target.value })} /></div>
-              <div><label className="label-base">Serial No.</label><input className="input-base font-mono" value={newForm.serial} onChange={(e) => setNewForm({ ...newForm, serial: e.target.value })} /></div>
+            <div className="space-y-2.5 rounded-xl bg-slate-50 p-3 border border-[#E2E8F0]">
+              <div className="grid sm:grid-cols-3 gap-3">
+                <div><label className="label-base">IMEI 1 (Unique Device ID)</label><input className="input-base font-mono" value={newForm.imei1} onChange={(e) => setNewForm({ ...newForm, imei1: e.target.value })} placeholder="15-digit IMEI" /></div>
+                <div><label className="label-base">IMEI 2 (optional)</label><input className="input-base font-mono" value={newForm.imei2} onChange={(e) => setNewForm({ ...newForm, imei2: e.target.value })} /></div>
+                <div><label className="label-base">Serial No. (optional)</label><input className="input-base font-mono" value={newForm.serial} onChange={(e) => setNewForm({ ...newForm, serial: e.target.value })} /></div>
+              </div>
+              <div>
+                <label className="label-base">Bulk Scan Additional IMEIs (one per line or comma-separated — optional)</label>
+                <textarea
+                  className="input-base font-mono h-16 text-[11px]"
+                  value={newForm.bulkImeis}
+                  onChange={(e) => setNewForm({ ...newForm, bulkImeis: e.target.value })}
+                  placeholder={'356789012345601\n356789012345602'}
+                />
+              </div>
+              <div className="text-[11px] text-[#64748B]">Duplicates are blocked across this batch and all merchant stock.</div>
             </div>
           ) : newForm.serialType === 'serial' ? (
             <div className="grid sm:grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 border border-[#E2E8F0]">
@@ -589,15 +746,54 @@ export function RetailInventory() {
               <div><label className="label-base">Storage Location</label><input className="input-base" value={newForm.location} onChange={(e) => setNewForm({ ...newForm, location: e.target.value })} /></div>
             </div>
           ) : (
-            <div className="grid sm:grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 border border-[#E2E8F0]">
+            <div className="grid sm:grid-cols-3 gap-3 rounded-xl bg-slate-50 p-3 border border-[#E2E8F0]">
               <div><label className="label-base">Opening Quantity</label><input className="input-base" type="number" min="1" value={newForm.qty} onChange={(e) => setNewForm({ ...newForm, qty: e.target.value })} /></div>
+              <div><label className="label-base">Batch Number (optional)</label><input className="input-base font-mono" value={newForm.batchNo} onChange={(e) => setNewForm({ ...newForm, batchNo: e.target.value })} /></div>
               <div><label className="label-base">Reorder Level</label><input className="input-base" type="number" min="0" value={newForm.reorderLevel} onChange={(e) => setNewForm({ ...newForm, reorderLevel: e.target.value })} /></div>
             </div>
           )}
 
+          {/* Product-Wise Policy Assignment (Strictly Category Validated!) */}
+          <div className="rounded-xl border border-[#DCE8FF] bg-[#F8FAFD] p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-[#172033]">
+              <span className="flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-[#16865B]" /> Assign Warranty &amp; Policies ({newForm.category})</span>
+              <input
+                className="input-base h-7 py-0.5 text-[11px] w-56"
+                value={newForm.warranty}
+                onChange={(e) => setNewForm({ ...newForm, warranty: e.target.value })}
+                placeholder="Warranty summary label"
+              />
+            </div>
+            <div className="grid sm:grid-cols-2 gap-1.5 text-[11px]">
+              {(state.policies || DEFAULT_POLICY_TEMPLATES)
+                .filter((pol) => validatePolicyAssignment(pol, newForm.category).allowed)
+                .map((pol) => {
+                  const checked = (newForm.assignedPolicyIds || []).includes(pol.id);
+                  return (
+                    <label key={pol.id} className={`flex items-start gap-2 rounded-lg border p-2 cursor-pointer ${checked ? 'border-[#1458DD] bg-[#EFF5FF]' : 'border-[#E2E8F0] bg-white'}`}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => setNewForm((f) => {
+                          const cur = f.assignedPolicyIds || [];
+                          return { ...f, assignedPolicyIds: cur.includes(pol.id) ? cur.filter((x) => x !== pol.id) : [...cur, pol.id] };
+                        })}
+                        className="mt-0.5 accent-[#1458DD]"
+                      />
+                      <div>
+                        <div className="font-bold text-[#172033]">{pol.name}</div>
+                        <div className="text-[10px] text-[#64748B]">{pol.provider} {pol.durationMonths > 0 ? `· ${pol.durationMonths} mo` : ''} {pol.windowDays > 0 ? `· ${pol.windowDays} days` : ''}</div>
+                      </div>
+                    </label>
+                  );
+                })}
+            </div>
+            <div className="text-[10px] text-[#64748B]">Only active policies compatible with <strong>{newForm.category}</strong> are shown (New vs Used policies stay isolated).</div>
+          </div>
+
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" type="button" onClick={() => setShowAdd(false)}>Cancel</Button>
-            <Button type="submit">Save Product to Stock</Button>
+            <Button type="submit">Save Product &amp; Policies to Stock</Button>
           </div>
         </form>
       </Modal>

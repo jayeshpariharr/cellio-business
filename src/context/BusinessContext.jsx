@@ -15,6 +15,12 @@ import { enforceSupplierEvidenceStatus } from '../utils/compatibility';
 import { applySharedLotMovement, canPublishMasterRecord, CATALOG_REQUEST_STAGES } from '../utils/masterCatalog';
 import { computeInvoiceTaxBreakdown } from '../utils/invoiceTemplates';
 import {
+  DEFAULT_POLICY_TEMPLATES,
+  generateInternalBarcode,
+  maskImei,
+  createImmutablePolicySnapshot,
+} from '../utils/policyEngine';
+import {
   DEVICE_BRANDS, DEVICE_MODELS, DEVICE_VARIANTS, CANONICAL_PARTS,
   PART_COMPATIBILITIES, B2B_SERVICES_SEED, SUPPLIER_STOREFRONTS,
 } from '../data/canonicalCatalog';
@@ -66,6 +72,8 @@ export function BusinessProvider({ children }) {
             publishedMasterAccessories: Array.isArray(parsed.publishedMasterAccessories) ? parsed.publishedMasterAccessories : [],
             invoiceDrafts: Array.isArray(parsed.invoiceDrafts) ? parsed.invoiceDrafts : [],
             usedPurchaseVouchers: Array.isArray(parsed.usedPurchaseVouchers) ? parsed.usedPurchaseVouchers : [],
+            policies: Array.isArray(parsed.policies) && parsed.policies.length ? parsed.policies : DEFAULT_POLICY_TEMPLATES.map((p) => ({ ...p })),
+            policySnapshots: Array.isArray(parsed.policySnapshots) ? parsed.policySnapshots : [],
             wholesaleCatalog: (parsed.wholesaleCatalog || []).some((w) => w.canonicalPartId)
               ? parsed.wholesaleCatalog.map((w) => (
                   w.pillar === 'spare_parts' && /gsmarena\.com/i.test(w.img || '')
@@ -443,13 +451,20 @@ export function BusinessProvider({ children }) {
     return { ok: true };
   }, [toast]);
 
-  // Add Retail Product (supports extensible CATEGORY_SCHEMAS & specs + imei/serial/qty!)
+  // Add Retail Product (supports extensible CATEGORY_SCHEMAS, specs, bulk IMEIs, internal barcode & policies!)
   const addRetailProduct = useCallback((payload, extraSeenIds = null) => {
-    const idCandidates = [payload.imei1, payload.imei2, payload.serial].filter(Boolean).map((x) => x.trim());
+    const bulkList = Array.isArray(payload.bulkImeis)
+      ? payload.bulkImeis.map((x) => String(x || '').trim()).filter(Boolean)
+      : String(payload.bulkImeis || '').split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+    const idCandidates = [payload.imei1, payload.imei2, payload.serial, ...bulkList].filter(Boolean).map((x) => x.trim());
+    const localSeen = new Set();
     for (const idVal of idCandidates) {
-      if (extraSeenIds?.has(idVal.toLowerCase())) {
+      const low = idVal.toLowerCase();
+      if (localSeen.has(low) || extraSeenIds?.has(low)) {
+        toast(`Duplicate blocked in batch: ${idVal}`, 'error');
         return { ok: false, error: `Duplicate identifier in batch: ${idVal}` };
       }
+      localSeen.add(low);
       const dup = checkDuplicateIMEI(idVal);
       if (dup) {
         toast(`Duplicate blocked: ${idVal} already in ${dup.where}`, 'error');
@@ -462,6 +477,9 @@ export function BusinessProvider({ children }) {
       const prodId = `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
       const varId = `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
       const serialType = payload.serialType || (payload.serialized ? 'imei' : 'none');
+      const generatedSku = payload.sku || `${payload.brand.slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+      const internalBarcode = payload.internalBarcode || generateInternalBarcode(payload.brand, payload.model, generatedSku);
+      const landedCostVal = Number(payload.landedCost) || Number(payload.purchasePrice) || 0;
       const newProd = {
         id: prodId,
         brand: payload.brand,
@@ -474,14 +492,19 @@ export function BusinessProvider({ children }) {
         reorderLevel: Number(payload.reorderLevel) || 2,
         supplierId: payload.supplierId || prev.suppliers[0]?.id || '',
         warranty: payload.warranty || '1 Year Brand Warranty',
+        assignedPolicyIds: Array.isArray(payload.assignedPolicyIds) ? payload.assignedPolicyIds : [],
+        condition: payload.condition || 'Sealed New',
+        image: payload.image || '',
         variants: [{
           id: varId,
           label: payload.variantLabel || 'Standard',
           specs: payload.specs || {},
-          sku: payload.sku || `${payload.brand.slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`,
-          barcode: payload.barcode || `890${Math.floor(100000000 + Math.random() * 899999999)}`,
+          sku: generatedSku,
+          barcode: payload.barcode || '',
+          internalBarcode,
           mrp: Number(payload.mrp) || Number(payload.sellingPrice) || 0,
           purchasePrice: Number(payload.purchasePrice) || 0,
+          landedCost: landedCostVal,
           sellingPrice: Number(payload.sellingPrice) || 0,
           published: false,
           publicPrice: Number(payload.sellingPrice) || 0,
@@ -489,20 +512,44 @@ export function BusinessProvider({ children }) {
           listingStatus: 'draft',
           lastStockConfirmedAt: nowDate(),
           qtyByBranch: serialType === 'none' ? { [payload.branchId || 'b1']: Number(payload.qty) || 1 } : {},
-          lastPurchaseDate: nowDate(),
-          units: serialType !== 'none' ? [{
-            id: `u-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-            imei1: serialType === 'imei' ? (payload.imei1 || '') : '',
-            imei2: serialType === 'imei' ? (payload.imei2 || '') : '',
-            serial: payload.serial || '',
-            status: 'Available',
-            branchId: payload.branchId || 'b1',
-            location: payload.location || 'Main Rack',
-            condition: payload.condition || 'Sealed New',
-            purchaseDate: nowDate(),
-            purchaseInvoice: payload.purchaseInvoice || 'MANUAL',
-            cost: Number(payload.purchasePrice) || 0,
-          }] : [],
+          lastPurchaseDate: payload.purchaseDate || nowDate(),
+          batchNo: payload.batchNo || '',
+          units: serialType !== 'none' ? [
+            ...(payload.imei1 || payload.serial || bulkList.length === 0 ? [{
+              id: `u-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+              imei1: serialType === 'imei' ? (payload.imei1 || '') : '',
+              imei2: serialType === 'imei' ? (payload.imei2 || '') : '',
+              serial: payload.serial || '',
+              status: 'Available',
+              branchId: payload.branchId || 'b1',
+              location: payload.location || 'Main Rack',
+              condition: payload.condition || 'Sealed New',
+              purchaseDate: payload.purchaseDate || nowDate(),
+              purchaseInvoice: payload.purchaseInvoice || 'MANUAL',
+              supplierId: payload.supplierId || prev.suppliers[0]?.id || '',
+              cost: landedCostVal,
+              purchasePrice: Number(payload.purchasePrice) || 0,
+              landedCost: landedCostVal,
+              internalBarcode,
+            }] : []),
+            ...bulkList.map((bImei, bIdx) => ({
+              id: `u-${Date.now().toString(36)}-b${bIdx}-${Math.random().toString(36).slice(2, 5)}`,
+              imei1: serialType === 'imei' ? bImei : '',
+              imei2: '',
+              serial: serialType === 'serial' ? bImei : '',
+              status: 'Available',
+              branchId: payload.branchId || 'b1',
+              location: payload.location || 'Main Rack',
+              condition: payload.condition || 'Sealed New',
+              purchaseDate: payload.purchaseDate || nowDate(),
+              purchaseInvoice: payload.purchaseInvoice || 'MANUAL',
+              supplierId: payload.supplierId || prev.suppliers[0]?.id || '',
+              cost: landedCostVal,
+              purchasePrice: Number(payload.purchasePrice) || 0,
+              landedCost: landedCostVal,
+              internalBarcode,
+            })),
+          ] : [],
         }],
       };
       return {
@@ -679,6 +726,23 @@ export function BusinessProvider({ children }) {
       const effectiveSource = fulfillingReservationId ? 'cellio_reservation' : (source || 'walk_in');
       const commissionEligible = effectiveSource === 'cellio_marketplace' || effectiveSource === 'cellio_reservation';
 
+      // Create IMMUTABLE Policy Snapshot attached to this exact invoice!
+      const policySnapshot = createImmutablePolicySnapshot({
+        invoiceId: invId,
+        items: normalizedCart.map((c) => {
+          const prod = prev.products.find((x) => x.id === c.productId);
+          return {
+            ...c,
+            category: c.category || prod?.category || 'Smartphone',
+            assignedPolicyIds: c.assignedPolicyIds?.length ? c.assignedPolicyIds : (prod?.assignedPolicyIds || []),
+          };
+        }),
+        policies: prev.policies || DEFAULT_POLICY_TEMPLATES,
+        businessName: prev.businessProfile.name,
+        purchaseDate: nowDate(),
+        customerAcknowledged: true,
+      });
+
       const inv = {
         id: invId, type, date: nowDate(),
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }),
@@ -696,6 +760,7 @@ export function BusinessProvider({ children }) {
         igst: breakdown.igst,
         roundOff: breakdown.roundOff,
         idempotencyKey: idempotencyKey || '',
+        policySnapshot,
         items: normalizedCart.map((c) => ({ productId: c.productId, variantId: c.variantId, unitId: c.unitId || '', name: c.name, sku: c.sku, imei: c.imei || '', hsn: c.hsn || '8517', warranty: c.warranty || '', qty: c.qty, unitPrice: c.unitPrice, cost: c.cost || 0, taxRate: c.taxRate || 0 })),
         subtotal, discount: Number(discount || 0), exchangeCredit: Number(exchangeCredit || 0),
         taxAmount, total, paidAmount, udhariAmount, payments,
@@ -704,6 +769,37 @@ export function BusinessProvider({ children }) {
         grossProfit: Math.round((netRevenueExTax - costTotal) * 100) / 100,
       };
       result = { ok: true, invoice: inv };
+
+      // Automatically create Customer Warranty Records linked to sold serialized IMEIs!
+      const newWarranties = type === 'Sale'
+        ? normalizedCart
+            .map((c, idx) => {
+              const snapItem = policySnapshot.items[idx];
+              if (!c.imei && !snapItem?.warrantyDurationMonths) return null;
+              return {
+                id: `WRN-${idCounters[prefix]}-${idx}`,
+                invoiceId: invId,
+                policyRef: policySnapshot.refCode,
+                customerId: customerId || '',
+                customerName: customerName || 'Walk-in Customer',
+                device: c.name,
+                category: snapItem?.category || 'Smartphone',
+                imei: c.imei || '',
+                imeiMasked: c.imei ? maskImei(c.imei) : '',
+                warrantyProvider: snapItem?.warrantyProvider || prev.businessProfile.name,
+                covered: snapItem?.shortReturnSummary || 'As per attached policy snapshot',
+                parts: c.name,
+                startDate: snapItem?.warrantyStartDate || nowDate(),
+                durationDays: (snapItem?.warrantyDurationMonths || 0) * 30,
+                durationMonths: snapItem?.warrantyDurationMonths || 0,
+                endDate: snapItem?.warrantyExpiryDate || '',
+                exclusions: 'Physical damage, liquid ingress, unauthorized opening.',
+                status: 'Active',
+                claimHistory: [],
+              };
+            })
+            .filter(Boolean)
+        : [];
 
       const finAdds = type === 'Sale'
         ? payments.filter((p) => p.mode !== 'Credit' && Number(p.amount) > 0).map((p, idx) => ({
@@ -720,6 +816,8 @@ export function BusinessProvider({ children }) {
 
       return {
         ...prev, idCounters, products, reservations, invoices: [inv, ...prev.invoices],
+        policySnapshots: [policySnapshot, ...(prev.policySnapshots || [])],
+        warranties: [...newWarranties, ...(prev.warranties || [])],
         financeEntries: [...finAdds, ...prev.financeEntries], customers,
         stockMovements: [...movements, ...prev.stockMovements],
         syncQueueCount: queueDelta(prev),
@@ -1882,6 +1980,57 @@ export function BusinessProvider({ children }) {
     }));
   }, []);
 
+  // ========== CENTRAL POLICY & WARRANTY MANAGEMENT (IMMUTABLE SNAPSHOT SAFE!) ==========
+  const savePolicy = useCallback((policy) => {
+    setState((prev) => {
+      const existingList = Array.isArray(prev.policies) && prev.policies.length ? prev.policies : DEFAULT_POLICY_TEMPLATES;
+      const idx = existingList.findIndex((p) => p.id === policy.id);
+      let nextPolicies;
+      if (idx >= 0) {
+        const current = existingList[idx];
+        const updated = {
+          ...current,
+          ...policy,
+          version: (Number(current.version) || 1) + 1,
+          effectiveDate: policy.effectiveDate || nowDate(),
+        };
+        nextPolicies = existingList.map((p, i) => (i === idx ? updated : p));
+      } else {
+        const newId = policy.id || `POL-${Date.now().toString(36).slice(-5).toUpperCase()}`;
+        nextPolicies = [{ ...policy, id: newId, version: 1, active: policy.active !== false, effectiveDate: policy.effectiveDate || nowDate() }, ...existingList];
+      }
+      // NOTE: prev.policySnapshots is NEVER mutated — historical invoices retain original snapshots!
+      return {
+        ...prev,
+        policies: nextPolicies,
+        auditLog: logAudit(prev, `${idx >= 0 ? 'Updated' : 'Created'} policy ${policy.name} (historical snapshots preserved)`),
+      };
+    });
+    toast('Policy saved. Previously issued invoices keep their original policy snapshot.', 'success');
+  }, [toast]);
+
+  const togglePolicyActive = useCallback((policyId) => {
+    setState((prev) => ({
+      ...prev,
+      policies: (prev.policies || DEFAULT_POLICY_TEMPLATES).map((p) => (p.id === policyId ? { ...p, active: !p.active } : p)),
+    }));
+    toast('Policy status toggled.', 'info');
+  }, [toast]);
+
+  const logWarrantyClaim = useCallback((warrantyId, note) => {
+    if (!note?.trim()) return;
+    setState((prev) => ({
+      ...prev,
+      warranties: (prev.warranties || []).map((w) => (w.id === warrantyId ? {
+        ...w,
+        status: 'Claim Logged',
+        claimHistory: [...(w.claimHistory || []), { at: nowStamp(), note: note.trim() }],
+      } : w)),
+      auditLog: logAudit(prev, `Logged warranty claim on ${warrantyId}: ${note.trim()}`),
+    }));
+    toast('Warranty claim recorded.', 'success');
+  }, [toast]);
+
   const value = {
     state, updateState, activeRoute, navigate, routeIntent, clearRouteIntent,
     globalSearch, setGlobalSearch, toasts, toast, dismissToast, t,
@@ -1899,6 +2048,7 @@ export function BusinessProvider({ children }) {
     bulkImportWholesaleListings, requestPart, createServiceOrder, transitionServiceOrder,
     addMasterItemToInventory, applyMasterLotMovement, toggleSaveMasterItem,
     submitMasterCatalogRequest, advanceMasterCatalogRequest, publishMasterEligibleItem, recordMasterImport,
+    savePolicy, togglePolicyActive, logWarrantyClaim,
     workspace, switchWorkspace,
     receiveUdhariPayment, exportBackupJSON, importBackupJSON, resetDemoData,
     genId, nowDate, nowStamp,

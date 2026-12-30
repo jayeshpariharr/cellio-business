@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Store, ShieldCheck, Check, X, RefreshCw, Eye, Repeat } from 'lucide-react';
 import { useBusiness } from '../context/BusinessContext';
 import { PageHeader, Card, Button, Badge, StatusPill, Tabs, Modal, formatINR } from '../components/UI';
+import { DEFAULT_POLICY_TEMPLATES, sanitizePublicListing } from '../utils/policyEngine';
 
 export function MarketplaceCenter() {
   const { state, updateState, togglePublishVariant, updateReservationStatus, syncPendingQueue, syncFromConsumerDemo, toast } = useBusiness();
@@ -176,19 +177,39 @@ export function MarketplaceCenter() {
         </div>
       )}
 
-      <Modal open={!!previewItem} onClose={() => setPreviewItem(null)} title="Public Marketplace Preview (Customer View)" size="sm">
-        {previewItem && (
-          <div className="rounded-xl border border-[#DCE8FF] bg-[#F8FAFD] p-4 space-y-2 text-xs">
-            <Badge tone="blue">{previewItem.p.category}</Badge>
-            <h3 className="text-base font-bold text-[#172033]">{previewItem.p.brand} {previewItem.p.model}</h3>
-            <div className="text-[#475569]">{previewItem.v.label}</div>
-            <div className="text-xl font-extrabold text-[#1458DD] tabular">{formatINR(previewItem.v.publicPrice || previewItem.v.sellingPrice)}</div>
-            <div className="text-[#16865B] font-semibold">{previewItem.avail > 0 ? `${previewItem.avail} unit(s) available locally` : 'Currently unavailable'}</div>
-            <div className="pt-2 border-t border-[#E2E8F0] text-[10px] text-[#16865B] font-semibold">
-              ✓ Verified: Purchase cost, margin, full IMEI/serial &amp; supplier records are stripped from public view.
+      <Modal open={!!previewItem} onClose={() => setPreviewItem(null)} title="Public Marketplace Preview (Customer View)" size="md">
+        {previewItem && (() => {
+          const pub = sanitizePublicListing(previewItem.p, previewItem.v, previewItem.avail, state.policies || DEFAULT_POLICY_TEMPLATES);
+          return (
+            <div className="rounded-xl border border-[#DCE8FF] bg-[#F8FAFD] p-4 space-y-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <Badge tone="blue">{pub.category}</Badge>
+                <Badge tone="slate">{pub.condition}</Badge>
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-[#172033]">{pub.brand} {pub.model}</h3>
+                <div className="text-[#475569]">{pub.variantLabel}</div>
+              </div>
+              <div className="text-xl font-extrabold text-[#1458DD] tabular">{formatINR(pub.publicPrice)}</div>
+              <div className="text-[#16865B] font-semibold">{pub.availableQty > 0 ? `${pub.availableQty} unit(s) available locally` : 'Currently unavailable'}</div>
+
+              <div className="rounded-lg bg-white border border-[#E2E8F0] p-3 space-y-1.5 text-[11px]">
+                <div className="font-bold text-[#172033] border-b border-slate-100 pb-1">Warranty &amp; Policies (Shown Before Purchase)</div>
+                {pub.policies.manufacturerWarranty && <div><strong>Manufacturer Warranty:</strong> {pub.policies.manufacturerWarranty}</div>}
+                {pub.policies.sellerWarranty && <div><strong>Seller Warranty:</strong> {pub.policies.sellerWarranty}</div>}
+                {pub.policies.returnPolicy && <div><strong>Returns:</strong> {pub.policies.returnPolicy}</div>}
+                {pub.policies.replacementPolicy && <div><strong>Replacement:</strong> {pub.policies.replacementPolicy}</div>}
+                {pub.policies.exchangePolicy && <div><strong>Exchange:</strong> {pub.policies.exchangePolicy}</div>}
+                {pub.policies.deliveryPolicy && <div><strong>Delivery:</strong> {pub.policies.deliveryPolicy}</div>}
+                <div className="text-[10px] text-[#64748B] pt-1 border-t border-slate-100"><strong>Cellio Terms:</strong> {pub.policies.marketplaceTerms}</div>
+              </div>
+
+              <div className="pt-2 border-t border-[#E2E8F0] text-[10px] text-[#16865B] font-semibold">
+                ✓ Privacy Verified: Purchase cost, margin, full IMEI/serial &amp; supplier records are strictly stripped from public view.
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </Modal>
     </div>
   );

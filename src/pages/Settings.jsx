@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import {
-  Shield, Layers, Building2, Globe, Database, RotateCcw, Download, Upload, Plus, Store, CheckCircle2, Server, LogOut,
+  Shield, Layers, Building2, Globe, Database, RotateCcw, Download, Upload, Plus, Store, CheckCircle2, Server, LogOut, ShieldCheck,
 } from 'lucide-react';
+import { PoliciesManager } from '../components/PoliciesManager';
 import {
   cellioApi, ENV_DEFAULTS, getEnvironment, setEnvironment, getApiBase, setApiBase, getStoredToken, setStoredToken,
 } from '../utils/cellioBackendClient';
@@ -84,6 +85,7 @@ export function Settings() {
           { id: 'capabilities', label: 'Capabilities & Modules', icon: Layers },
           { id: 'rbac', label: 'Roles & Admin Sim', icon: Shield },
           { id: 'branches', label: 'Branches & Tax', icon: Building2 },
+          { id: 'policies', label: 'Policies & Warranty', icon: ShieldCheck },
           { id: 'data', label: 'Language & Backup', icon: Database },
           { id: 'env', label: 'Environment & API', icon: Server },
         ]}
@@ -255,6 +257,8 @@ export function Settings() {
           </Card>
         </div>
       )}
+
+      {tab === 'policies' && <PoliciesManager />}
 
       {tab === 'data' && (
         <div className="grid md:grid-cols-2 gap-4">

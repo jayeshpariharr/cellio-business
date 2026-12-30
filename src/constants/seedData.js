@@ -3,6 +3,7 @@
 // Note: 'clean' onboarding option creates an EMPTY operational workspace with ZERO fake sales!
 
 import { BUSINESS_MODES, TAX_RULES_DEFAULT, DEFAULT_DIAGNOSIS_CHECKS } from './config';
+import { DEFAULT_POLICY_TEMPLATES } from '../utils/policyEngine';
 import {
   DEVICE_BRANDS, DEVICE_MODELS, DEVICE_VARIANTS, CANONICAL_PARTS,
   PART_COMPATIBILITIES, B2B_SERVICES_SEED, SUPPLIER_STOREFRONTS,
@@ -118,6 +119,8 @@ export function createCleanState({ profile = {}, mode = 'both', size = 'small_sh
     masterCatalogRequests: [],
     masterImportHistory: [],
     savedMasterIds: [],
+    policies: DEFAULT_POLICY_TEMPLATES.map((p) => ({ ...p })),
+    policySnapshots: [],
     publishedMasterAccessories: [],
   };
 }

@@ -20,6 +20,11 @@ import {
   buildA4InvoiceHtml,
   openA4InvoicePrintWindow,
 } from '../utils/invoiceTemplates';
+import {
+  DEFAULT_POLICY_TEMPLATES,
+  resolvePoliciesForDevice,
+  buildDigitalPolicyDocHtml,
+} from '../utils/policyEngine';
 
 const makeIdemKey = () => `idem_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
@@ -50,9 +55,9 @@ export function BillingInvoices() {
   const [idemKey, setIdemKey] = useState(makeIdemKey);
   const [activeDraftId, setActiveDraftId] = useState('');
 
-  // Preview modal (A4 Template A / B + optional secondary Thermal 80mm)
+  // Preview modal (A4 Template A / B + optional secondary Thermal 80mm + Digital Policy Sheet)
   const [previewInv, setPreviewInv] = useState(null);
-  const [previewMode, setPreviewMode] = useState('a4'); // a4 | thermal
+  const [previewMode, setPreviewMode] = useState('a4'); // a4 | thermal | policy
 
   // Filter for All Invoices register
   const [sourceFilter, setSourceFilter] = useState('all');
@@ -97,14 +102,18 @@ export function BillingInvoices() {
         const label = `${p.brand} ${p.model} · ${v.label}`;
         if (p.serialized) {
           (v.units || []).forEach((u) => {
-            const hay = `${label} ${u.imei1 || ''} ${u.imei2 || ''} ${u.serial || ''} ${v.sku || ''} ${v.barcode || ''}`.toLowerCase();
+            const hay = `${label} ${u.imei1 || ''} ${u.imei2 || ''} ${u.serial || ''} ${v.sku || ''} ${v.barcode || ''} ${v.internalBarcode || ''} ${u.internalBarcode || ''}`.toLowerCase();
             if (q && !hay.includes(q)) return;
             const inBranch = !u.branchId || u.branchId === activeBranchId;
             if (u.status === 'Available' && inBranch) {
+              const polList = resolvePoliciesForDevice(p, state.policies || DEFAULT_POLICY_TEMPLATES);
+              const wPol = polList.find((x) => x.type === 'manufacturer_warranty') || polList.find((x) => x.type === 'seller_warranty');
               available.push({
                 key: u.id, productId: p.id, variantId: v.id, unitId: u.id,
-                name: label, sku: v.sku, imei: u.imei1 || u.serial || '', hsn: p.hsn || '8517',
-                warranty: v.warranty || p.warranty || 'Standard Manufacturer Warranty',
+                name: label, category: p.category, sku: v.sku, imei: u.imei1 || u.serial || '', hsn: p.hsn || '8517',
+                warranty: wPol ? `${wPol.durationMonths} mo · ${wPol.provider}` : (v.warranty || p.warranty || 'Standard Manufacturer Warranty'),
+                assignedPolicyIds: p.assignedPolicyIds || [],
+                policyCount: polList.length,
                 unitPrice: Number(v.sellingPrice) || 0, cost: Number(u.cost || v.purchasePrice || 0),
                 taxRate: Number(p.taxRate) || 0, maxQty: 1, serialized: true, branchId: u.branchId || activeBranchId,
               });
@@ -118,14 +127,17 @@ export function BillingInvoices() {
             }
           });
         } else {
-          const hay = `${label} ${v.sku || ''} ${v.barcode || ''}`.toLowerCase();
+          const hay = `${label} ${v.sku || ''} ${v.barcode || ''} ${v.internalBarcode || ''}`.toLowerCase();
           if (q && !hay.includes(q)) return;
           const branchQty = Number(v.qtyByBranch?.[activeBranchId] || 0);
           if (branchQty > 0) {
+            const polList = resolvePoliciesForDevice(p, state.policies || DEFAULT_POLICY_TEMPLATES);
             available.push({
               key: v.id, productId: p.id, variantId: v.id, unitId: '',
-              name: label, sku: v.sku, imei: '', hsn: p.hsn || (p.category === 'Accessories' ? '8504' : '8517'),
+              name: label, category: p.category, sku: v.sku, imei: '', hsn: p.hsn || (p.category === 'Accessories' ? '8504' : '8517'),
               warranty: v.warranty || p.warranty || '',
+              assignedPolicyIds: p.assignedPolicyIds || [],
+              policyCount: polList.length,
               unitPrice: Number(v.sellingPrice) || 0, cost: Number(v.purchasePrice || 0),
               taxRate: Number(p.taxRate) || 0, maxQty: branchQty, serialized: false, branchId: activeBranchId,
             });
@@ -176,6 +188,8 @@ export function BillingInvoices() {
       addToCart(exact);
     } else if (branchCatalog.available.length === 1) {
       addToCart(branchCatalog.available[0]);
+    } else if (branchCatalog.available.length > 1) {
+      toast(`${branchCatalog.available.length} units match this barcode/model — select the exact IMEI below.`, 'info');
     } else if (branchCatalog.blockedMatch.length > 0) {
       toast(`Cannot add: ${branchCatalog.blockedMatch[0].reason}`, 'error');
     } else {
@@ -582,6 +596,7 @@ export function BillingInvoices() {
                         <div className="min-w-0 flex-1">
                           <div className="font-semibold text-[#172033] truncate">{c.name}</div>
                           {c.imei && <div className="font-mono text-[10px] text-[#64748B]">IMEI: {c.imei}</div>}
+                          {c.warranty && <div className="text-[10px] text-[#16865B] truncate">✓ {c.warranty} ({c.policyCount || 1} policies)</div>}
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           {!c.serialized && (
@@ -1005,8 +1020,17 @@ export function BillingInvoices() {
                   onClick={() => setPreviewMode('thermal')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${previewMode === 'thermal' ? 'bg-[#15243B] text-white border-[#15243B]' : 'bg-white text-[#475569] border-[#E2E8F0]'}`}
                 >
-                  Thermal 80mm (Secondary)
+                  Thermal 80mm
                 </button>
+                {previewInv.policySnapshot && (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode('policy')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${previewMode === 'policy' ? 'bg-[#16865B] text-white border-[#16865B]' : 'bg-white text-[#16865B] border-[#A7F3D0]'}`}
+                  >
+                    Digital Policy Sheet
+                  </button>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button size="xs" variant="secondary" icon={Share2} onClick={() => shareWhatsApp(previewInv)}>WhatsApp</Button>
@@ -1024,6 +1048,12 @@ export function BillingInvoices() {
                 title={`A4 Invoice ${previewInv.id}`}
                 srcDoc={previewHtml}
                 className="w-full h-[65vh] min-h-[460px] rounded-xl border border-[#CBD5E1] bg-white"
+              />
+            ) : previewMode === 'policy' ? (
+              <iframe
+                title={`Policy Snapshot ${previewInv.policySnapshot?.refCode}`}
+                srcDoc={buildDigitalPolicyDocHtml(previewInv.policySnapshot, state.businessProfile)}
+                className="w-full h-[65vh] min-h-[460px] rounded-xl border border-[#A7F3D0] bg-white"
               />
             ) : (
               <div className="mx-auto w-[300px] border border-dashed border-[#94A3B8] rounded-lg p-3 bg-white font-mono text-[11px] space-y-2 text-[#172033]">

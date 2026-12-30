@@ -181,6 +181,28 @@ export function buildA4InvoiceHtml(inv, business = {}) {
          Cellio connects customers with local electronics retailers and provides digital business management solutions.
        </div>`;
 
+  const snap = inv.policySnapshot;
+  const policySectionHtml = snap && Array.isArray(snap.items) && snap.items.length > 0 ? `
+    <div style="margin-top:14px;border:1px solid #CBD5E1;border-radius:4px;padding:9px 10px;font-size:10.5px;background:#F8FAFC;page-break-inside:avoid;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #E2E8F0;padding-bottom:4px;margin-bottom:6px;">
+        <strong style="font-size:11px;color:#0F172A;">Warranty &amp; Product Policies (Immutable Snapshot)</strong>
+        <span style="font-family:monospace;font-size:10px;color:#1458DD;">Ref: ${esc(snap.refCode)}</span>
+      </div>
+      ${snap.items.map((pi) => `
+        <div style="margin-bottom:4px;">
+          <strong>${esc(pi.itemName)}</strong>:
+          ${esc(pi.warrantyProvider)} ·
+          ${pi.warrantyDurationMonths > 0 ? `${pi.warrantyDurationMonths} mo (${esc(pi.warrantyStartDate)} to ${esc(pi.warrantyExpiryDate)})` : 'Standard terms'}
+          · ${esc(pi.shortReturnSummary || '')}
+        </div>
+      `).join('')}
+      <div style="margin-top:5px;padding-top:4px;border-top:1px dashed #CBD5E1;color:#475569;display:flex;justify-content:space-between;gap:8px;font-size:9.5px;">
+        <span>Full terms stored digitally under <strong>${esc(snap.digitalLink || `#policy/${snap.refCode}`)}</strong> (QR printed from live server URL in production).</span>
+        <span style="white-space:nowrap;">Locked: ${esc(snap.issuedDate || '')}</span>
+      </div>
+    </div>
+  ` : '';
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -248,7 +270,9 @@ export function buildA4InvoiceHtml(inv, business = {}) {
     </div>
   </div>
 
-  <div style="margin-top:34px;display:flex;justify-content:flex-end;font-size:11px;">
+  ${policySectionHtml}
+
+  <div style="margin-top:28px;display:flex;justify-content:flex-end;font-size:11px;">
     <div style="text-align:center;min-width:190px;border-top:1px solid #0F172A;padding-top:4px;">
       Authorised Signatory<br/><strong>${esc(business.name || '')}</strong>
     </div>
