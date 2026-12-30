@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useBusiness } from '../context/BusinessContext';
 import { BrandLogo } from './BrandLogo';
+import { OrderDispatchPopup } from './OrderDispatchPopup';
 import { ROLES } from '../constants/config';
 import { LANGUAGES } from '../i18n/translations';
 import { Badge, Button } from './UI';
@@ -29,6 +30,7 @@ const UNIFIED_NAV = [
     ],
   },
   { id: 'orders', label: 'Orders', icon: FileText, defaultRoute: 'orders', routes: [{ id: 'orders', label: 'All Orders & Holds', always: true }] },
+  { id: 'billing', label: 'Billing & Invoices', icon: Receipt, defaultRoute: 'billing_invoices', routes: [{ id: 'billing_invoices', label: 'Billing & Invoices', always: true }] },
   {
     id: 'acquire', label: 'Acquire', icon: HandCoins, defaultRoute: 'acquire',
     routes: [
@@ -88,6 +90,25 @@ export function Layout({ children }) {
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [incomingReq, setIncomingReq] = useState(null);
+  const canViewFin = state.activeRole === 'owner' || state.activeRole === 'accountant';
+  const triggerTestOrderAlert = () => setIncomingReq({
+    id: `DSP-${Math.floor(1000 + Math.random() * 8999)}`,
+    model: 'Google Pixel 10A',
+    variant: '8GB / 128GB • Obsidian',
+    qty: 1,
+    image: 'https://fdn2.gsmarena.com/vv/bigpic/google-pixel-9a.jpg',
+    sellingPrice: 42999,
+    commission: 315,
+    landedCost: 33800,
+    grossMargin: 2640,
+    contribution: 1975,
+    gifts: ['Back Cover', '9H Glass'],
+    distanceKm: 2.3,
+    prepMins: 20,
+    fulfilmentLabel: 'Express Home Delivery',
+    responseWindowSec: 90,
+  });
 
   const visibleUnified = useMemo(() => {
     return UNIFIED_NAV.map((grp) => {
@@ -492,6 +513,17 @@ export function Layout({ children }) {
               </select>
             </div>
 
+            {/* Global Order Alert Trigger (Simulates real-time incoming Cellio request popup) */}
+            <button
+              type="button"
+              onClick={triggerTestOrderAlert}
+              className="hidden sm:inline-flex items-center gap-1 rounded-lg bg-[#FFF3D1] border border-[#F6DF98] px-2.5 py-1.5 text-[11px] font-extrabold text-[#8A5A00] hover:bg-[#FDE68A] cursor-pointer whitespace-nowrap"
+              title="Preview real-time merchant order popup"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              <span>Order Alert</span>
+            </button>
+
             {/* Notifications */}
             <div className="relative">
               <button
@@ -704,6 +736,13 @@ export function Layout({ children }) {
           );
         })}
       </div>
+      <OrderDispatchPopup
+        request={incomingReq}
+        canViewFinancials={canViewFin}
+        onAccept={() => { setIncomingReq(null); updateState((p) => ({ ...p })); }}
+        onDecline={() => setIncomingReq(null)}
+        onClose={() => setIncomingReq(null)}
+      />
     </div>
   );
 }
