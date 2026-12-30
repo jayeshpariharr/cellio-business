@@ -53,8 +53,9 @@ const UNIFIED_NAV = [
     ],
   },
   {
-    id: 'repairs', label: 'Repairs', icon: Wrench, defaultRoute: 'repair_jobs',
+    id: 'repairs', label: 'Repairs', icon: Wrench, defaultRoute: 'repair_marketplace',
     routes: [
+      { id: 'repair_marketplace', label: 'Cellio Repair Desk', always: true },
       { id: 'repair_jobs', label: 'Repair Jobs', module: 'repair_jobs' },
       { id: 'leads', label: 'Repair Leads', module: 'leads' },
     ],

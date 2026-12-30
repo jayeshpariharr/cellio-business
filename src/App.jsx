@@ -17,6 +17,7 @@ import { MasterCatalogue } from './pages/MasterCatalogue';
 import { OrdersHub } from './pages/OrdersHub';
 import { SpareParts } from './pages/SpareParts';
 import { RepairJobs } from './pages/RepairJobs';
+import { RepairMarketplace } from './pages/RepairMarketplace';
 import { ToolsOutsourced } from './pages/ToolsOutsourced';
 import { ServiceCatalogue } from './pages/ServiceCatalogue';
 import { RepairLeads } from './pages/RepairLeads';
@@ -48,6 +49,7 @@ const ROUTE_MAP = {
   orders: OrdersHub,
   spare_parts: SpareParts,
   repair_jobs: RepairJobs,
+  repair_marketplace: RepairMarketplace,
   tools: ToolsOutsourced,
   services: ServiceCatalogue,
   leads: RepairLeads,
@@ -71,7 +73,7 @@ export default function App() {
   }
 
   const Page = ROUTE_MAP[activeRoute] || Dashboard;
-  const alwaysOpen = activeRoute === 'dashboard' || activeRoute === 'settings' || activeRoute === 'orders' || activeRoute === 'dispatch_sim' || activeRoute === 'wholesale_sell' || activeRoute === 'master_catalog' || activeRoute === 'profit_commission' || activeRoute === 'billing_invoices';
+  const alwaysOpen = activeRoute === 'dashboard' || activeRoute === 'settings' || activeRoute === 'orders' || activeRoute === 'dispatch_sim' || activeRoute === 'repair_marketplace' || activeRoute === 'wholesale_sell' || activeRoute === 'master_catalog' || activeRoute === 'profit_commission' || activeRoute === 'billing_invoices';
   const moduleDisabled = !alwaysOpen && !isModuleEnabled(activeRoute);
   const restricted = !alwaysOpen && !can(activeRoute === 'wholesale_sell' ? 'wholesale' : activeRoute, 'view');
 
