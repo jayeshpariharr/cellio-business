@@ -121,6 +121,8 @@ export function createCleanState({ profile = {}, mode = 'both', size = 'small_sh
     savedMasterIds: [],
     policies: DEFAULT_POLICY_TEMPLATES.map((p) => ({ ...p })),
     policySnapshots: [],
+    cellioOrders: [],
+    sellerSettlements: [],
     publishedMasterAccessories: [],
   };
 }

@@ -86,6 +86,7 @@ export function Layout({ children }) {
     globalSearch, setGlobalSearch, setActiveBranchId, setDateFilter,
     setLanguage, setActiveRole, toggleOfflineMode, syncPendingQueue,
     signOutToAuth, toasts, dismissToast, updateState, workspace, switchWorkspace,
+    acceptCellioOrderAndAutoInvoice,
   } = useBusiness();
   const isMarketplaceWS = workspace === 'marketplace';
   const cartQtyCount = (state.b2bCart || []).reduce((s, c) => s + (c.qty || 0), 0);
@@ -742,7 +743,14 @@ export function Layout({ children }) {
       <OrderDispatchPopup
         request={incomingReq}
         canViewFinancials={canViewFin}
-        onAccept={() => { setIncomingReq(null); updateState((p) => ({ ...p })); }}
+        onAccept={() => {
+          const req = incomingReq;
+          setIncomingReq(null);
+          if (req) {
+            acceptCellioOrderAndAutoInvoice(req);
+            navigate('orders');
+          }
+        }}
         onDecline={() => setIncomingReq(null)}
         onClose={() => setIncomingReq(null)}
       />

@@ -74,6 +74,8 @@ export function BusinessProvider({ children }) {
             usedPurchaseVouchers: Array.isArray(parsed.usedPurchaseVouchers) ? parsed.usedPurchaseVouchers : [],
             policies: Array.isArray(parsed.policies) && parsed.policies.length ? parsed.policies : DEFAULT_POLICY_TEMPLATES.map((p) => ({ ...p })),
             policySnapshots: Array.isArray(parsed.policySnapshots) ? parsed.policySnapshots : [],
+            cellioOrders: Array.isArray(parsed.cellioOrders) ? parsed.cellioOrders : [],
+            sellerSettlements: Array.isArray(parsed.sellerSettlements) ? parsed.sellerSettlements : [],
             wholesaleCatalog: (parsed.wholesaleCatalog || []).some((w) => w.canonicalPartId)
               ? parsed.wholesaleCatalog.map((w) => (
                   w.pillar === 'spare_parts' && /gsmarena\.com/i.test(w.img || '')
@@ -2031,6 +2033,318 @@ export function BusinessProvider({ children }) {
     toast('Warranty claim recorded.', 'success');
   }, [toast]);
 
+  // ========== AUTOMATIC CELLIO MARKETPLACE ORDER -> DRAFT -> PRE-DISPATCH A4 INVOICE ==========
+  const acceptCellioOrderAndAutoInvoice = useCallback((orderInput = {}) => {
+    const orderId = String(orderInput.id || `ORD-${Date.now().toString(36).slice(-5).toUpperCase()}`);
+    let outcome = { ok: false, error: '', invoice: null, order: null };
+    setState((prev) => {
+      // Duplicate invoice / order acceptance guard
+      const existingInv = (prev.invoices || []).find((x) => x.cellioOrderId === orderId && x.status !== 'Cancelled' && x.status !== 'Returned');
+      if (existingInv) {
+        outcome = { ok: true, invoice: existingInv, duplicateBlocked: true };
+        return prev;
+      }
+
+      // Find exact matching available inventory unit & IMEI automatically (ZERO manual IMEI typing!)
+      const searchName = String(orderInput.model || orderInput.productName || '').toLowerCase();
+      let matchedProd = null;
+      let matchedVar = null;
+      let matchedUnit = null;
+      for (const p of prev.products || []) {
+        const hay = `${p.brand} ${p.model}`.toLowerCase();
+        if (searchName && !hay.includes(searchName.split(' ')[0]) && !searchName.includes(p.model.toLowerCase())) continue;
+        for (const v of p.variants || []) {
+          if (p.serialized) {
+            const free = (v.units || []).find((u) => u.status === 'Available');
+            if (free) { matchedProd = p; matchedVar = v; matchedUnit = free; break; }
+          } else {
+            const qty = Object.values(v.qtyByBranch || {}).reduce((a, b) => a + Number(b), 0);
+            if (qty > 0) { matchedProd = p; matchedVar = v; break; }
+          }
+        }
+        if (matchedProd) break;
+      }
+      // Fallback: pick first available serialized device in merchant inventory for demo order popup
+      if (!matchedProd) {
+        for (const p of prev.products || []) {
+          for (const v of p.variants || []) {
+            if (p.serialized) {
+              const free = (v.units || []).find((u) => u.status === 'Available');
+              if (free) { matchedProd = p; matchedVar = v; matchedUnit = free; break; }
+            }
+          }
+          if (matchedProd) break;
+        }
+      }
+
+      const branchId = matchedUnit?.branchId || (prev.branches[0]?.id || 'b1');
+      const qty = Math.max(1, Number(orderInput.qty) || 1);
+      const unitPrice = Number(orderInput.sellingPrice || orderInput.finalPrice || matchedVar?.sellingPrice || 0);
+      const costUnit = Number(matchedUnit?.cost || matchedVar?.purchasePrice || orderInput.landedCost || 0);
+      const itemTitle = orderInput.model || orderInput.productName || (matchedProd ? `${matchedProd.brand} ${matchedProd.model}` : 'Cellio Device');
+      const variantLabel = orderInput.variant || matchedVar?.label || '';
+      const fullItemName = variantLabel ? `${itemTitle} · ${variantLabel}` : itemTitle;
+      const imei = matchedUnit?.imei1 || matchedUnit?.serial || '';
+      const taxRate = matchedProd ? Number(matchedProd.taxRate ?? 18) : 18;
+      const effectiveApplyTax = Boolean(prev.businessProfile.taxEnabled);
+      const discount = Math.max(0, Number(orderInput.discount || 0));
+
+      const lineItem = {
+        productId: matchedProd?.id || '',
+        variantId: matchedVar?.id || '',
+        unitId: matchedUnit?.id || '',
+        name: fullItemName,
+        category: matchedProd?.category || 'Smartphone',
+        sku: matchedVar?.sku || 'MP-AUTO',
+        imei,
+        hsn: matchedProd?.hsn || '8517',
+        warranty: matchedProd?.warranty || '1 Year Brand Warranty',
+        assignedPolicyIds: matchedProd?.assignedPolicyIds || [],
+        qty,
+        unitPrice,
+        cost: costUnit,
+        taxRate,
+      };
+
+      // Reserve unit immediately -> Draft created -> Validated & Auto-Issued pre-dispatch!
+      const breakdown = computeInvoiceTaxBreakdown([lineItem], {
+        discount,
+        exchangeCredit: 0,
+        taxInclusive: true, // Consumer marketplace prices are GST-inclusive MRP/selling price
+        interState: false,
+        applyTax: effectiveApplyTax,
+      });
+
+      const sellerPrefix = (prev.businessProfile.invoicePrefix || 'INV').replace(/[^A-Za-z]/g, '').toUpperCase() || 'INV';
+      const { id: autoInvId, idCounters } = nextId(prev, `${sellerPrefix}M`);
+
+      const policySnapshot = createImmutablePolicySnapshot({
+        invoiceId: autoInvId,
+        items: [lineItem],
+        policies: prev.policies || DEFAULT_POLICY_TEMPLATES,
+        businessName: prev.businessProfile.name,
+        purchaseDate: nowDate(),
+        customerAcknowledged: true,
+      });
+
+      const commissionEstimate = Math.round(Math.max(0, unitPrice * qty - costUnit * qty) * 0.05);
+      const paymentMode = orderInput.paymentMode || 'Online Prepaid (Cellio)';
+      const giftsStr = Array.isArray(orderInput.gifts) ? orderInput.gifts.join(', ') : (orderInput.gifts || '');
+
+      const autoInvoice = {
+        id: autoInvId,
+        type: 'Sale',
+        workflow: 'auto_cellio_marketplace',
+        stage: 'issued_pre_dispatch',
+        draftCreatedAt: nowStamp(),
+        issuedAt: nowStamp(),
+        date: nowDate(),
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }),
+        branchId,
+        customerId: orderInput.customerId || '',
+        customerName: orderInput.customerName || 'Cellio Customer',
+        customerPhone: '',
+        customerGstin: '',
+        source: orderInput.source === 'cellio_reservation' ? 'cellio_reservation' : 'cellio_marketplace',
+        cellioOrderId: orderId,
+        commissionEligible: true,
+        gifts: giftsStr,
+        applyTax: effectiveApplyTax,
+        taxInclusive: true,
+        interState: false,
+        cgst: breakdown.cgst,
+        sgst: breakdown.sgst,
+        igst: breakdown.igst,
+        roundOff: breakdown.roundOff,
+        idempotencyKey: `auto_${orderId}`,
+        policySnapshot,
+        items: [lineItem],
+        subtotal: breakdown.subtotal,
+        discount,
+        exchangeCredit: 0,
+        taxAmount: breakdown.totalTax,
+        total: breakdown.grandTotal,
+        paidAmount: breakdown.grandTotal,
+        udhariAmount: 0,
+        payments: [{ mode: paymentMode, amount: breakdown.grandTotal }],
+        status: 'Issued — Ready to Print',
+        grossProfit: Math.round((breakdown.taxableTotal - costUnit * qty) * 100) / 100,
+      };
+
+      // Reserve & link exact IMEI inside merchant inventory
+      const products = matchedProd
+        ? prev.products.map((p) => {
+            if (p.id !== matchedProd.id) return p;
+            return {
+              ...p,
+              variants: p.variants.map((v) => {
+                if (v.id !== matchedVar.id) return v;
+                if (p.serialized && matchedUnit) {
+                  const nextUnits = v.units.map((u) => (u.id === matchedUnit.id ? { ...u, status: 'Sold', soldInvoice: autoInvId, reservedFor: orderId } : u));
+                  const avail = nextUnits.filter((u) => u.status === 'Available').length;
+                  return { ...v, units: nextUnits, publicQty: v.published ? avail : v.publicQty, published: v.published && avail > 0 };
+                }
+                const nextQtyByBranch = { ...(v.qtyByBranch || {}) };
+                nextQtyByBranch[branchId] = Math.max(0, Number(nextQtyByBranch[branchId] || 0) - qty);
+                const totalAvail = Object.values(nextQtyByBranch).reduce((a, b) => a + Number(b), 0);
+                return { ...v, qtyByBranch: nextQtyByBranch, publicQty: v.published ? totalAvail : v.publicQty, published: v.published && totalAvail > 0 };
+              }),
+            };
+          })
+        : prev.products;
+
+      const newWarranty = {
+        id: `WRN-${autoInvId}`,
+        invoiceId: autoInvId,
+        policyRef: policySnapshot.refCode,
+        customerId: orderInput.customerId || '',
+        customerName: autoInvoice.customerName,
+        device: fullItemName,
+        category: lineItem.category,
+        imei,
+        imeiMasked: imei ? maskImei(imei) : '',
+        warrantyProvider: policySnapshot.items[0]?.warrantyProvider || prev.businessProfile.name,
+        covered: policySnapshot.items[0]?.shortReturnSummary || 'As per attached policy snapshot',
+        parts: fullItemName,
+        startDate: policySnapshot.items[0]?.warrantyStartDate || nowDate(),
+        durationMonths: policySnapshot.items[0]?.warrantyDurationMonths || 0,
+        endDate: policySnapshot.items[0]?.warrantyExpiryDate || '',
+        exclusions: 'Physical damage, liquid ingress, unauthorized opening.',
+        status: 'Active',
+        claimHistory: [],
+      };
+
+      const settlement = {
+        id: `SET-${autoInvId}`,
+        date: nowDate(),
+        orderId,
+        invoiceId: autoInvId,
+        grossAmount: breakdown.grandTotal,
+        commissionAmount: commissionEstimate,
+        netPayableToSeller: Math.max(0, breakdown.grandTotal - commissionEstimate),
+        status: 'Pending Payout (Pre-Dispatch)',
+      };
+
+      const cellioOrder = {
+        id: orderId,
+        date: nowDate(),
+        time: autoInvoice.time,
+        productName: itemTitle,
+        variant: variantLabel,
+        qty,
+        imei,
+        imeiMasked: imei ? maskImei(imei) : '',
+        customerName: autoInvoice.customerName,
+        merchantName: prev.businessProfile.name,
+        gifts: Array.isArray(orderInput.gifts) ? orderInput.gifts : (giftsStr ? [giftsStr] : []),
+        deliveryMode: orderInput.fulfilmentLabel || 'Express Home Delivery',
+        paymentMode,
+        finalPrice: breakdown.grandTotal,
+        invoiceId: autoInvId,
+        invoiceStatus: 'issued_pre_dispatch',
+        policyRef: policySnapshot.refCode,
+        status: 'ready_to_print',
+        steps: {
+          accepted: true,
+          stockConfirmed: Boolean(matchedProd),
+          devicePrepared: false,
+          giftsAdded: false,
+          invoiced: true,
+          packed: false,
+          handedOver: false,
+          completed: false,
+        },
+      };
+
+      const notif = {
+        id: `N-${Date.now().toString(36)}`,
+        title: `Auto-Invoice Ready: ${autoInvId}`,
+        desc: `Cellio order ${orderId} accepted — A4 Template B invoice & policy snapshot ready to print.`,
+        time: 'Just now',
+        read: false,
+        route: 'orders',
+      };
+
+      outcome = { ok: true, invoice: autoInvoice, order: cellioOrder };
+
+      return {
+        ...prev,
+        idCounters,
+        products,
+        invoices: [autoInvoice, ...prev.invoices],
+        policySnapshots: [policySnapshot, ...(prev.policySnapshots || [])],
+        warranties: [newWarranty, ...(prev.warranties || [])],
+        cellioOrders: [cellioOrder, ...(prev.cellioOrders || []).filter((o) => o.id !== orderId)],
+        sellerSettlements: [settlement, ...(prev.sellerSettlements || [])],
+        financeEntries: [
+          {
+            id: `FIN-${autoInvId}`,
+            date: nowDate(),
+            type: 'Income',
+            category: 'Cellio Marketplace Sales',
+            mode: paymentMode,
+            amount: breakdown.grandTotal,
+            branchId,
+            ref: autoInvId,
+            note: `Auto-invoice for Cellio order ${orderId}`,
+          },
+          ...prev.financeEntries,
+        ],
+        stockMovements: matchedProd ? [
+          { id: `SM-${autoInvId}`, date: nowStamp(), item: fullItemName, sku: lineItem.sku, qty: -qty, reason: `Auto-sold for Cellio ${orderId} (${autoInvId})`, branchId },
+          ...prev.stockMovements,
+        ] : prev.stockMovements,
+        notifications: [notif, ...(prev.notifications || [])],
+        auditLog: logAudit(prev, `Auto-issued Cellio invoice ${autoInvId} for order ${orderId} (unit reserved, settlement queued)`),
+      };
+    });
+
+    if (outcome.duplicateBlocked) {
+      toast(`Invoice ${outcome.invoice.id} already exists for ${orderId} (duplicate prevented).`, 'info');
+    } else if (outcome.ok) {
+      toast(`Order accepted! Invoice ${outcome.invoice.id} automatically generated & ready to print.`, 'success');
+    }
+    return outcome;
+  }, [toast]);
+
+  const cancelOrReturnCellioOrder = useCallback((orderId, reason = 'Cancelled / Returned') => {
+    setState((prev) => {
+      const ord = (prev.cellioOrders || []).find((o) => o.id === orderId);
+      if (!ord || ord.status === 'cancelled_credit_note') return prev;
+      const inv = (prev.invoices || []).find((x) => x.id === ord.invoiceId);
+      const { id: cnId, idCounters } = nextId(prev, 'CN');
+
+      // Release IMEI unit back to Available & preserve permanent invoice history via Credit Note!
+      const products = inv ? prev.products.map((p) => ({
+        ...p,
+        variants: p.variants.map((v) => {
+          const hit = (inv.items || []).find((it) => it.productId === p.id && it.variantId === v.id);
+          if (!hit) return v;
+          if (p.serialized && hit.unitId) {
+            const nextUnits = v.units.map((u) => (u.id === hit.unitId ? { ...u, status: 'Available', soldInvoice: '', reservedFor: '' } : u));
+            const avail = nextUnits.filter((u) => u.status === 'Available').length;
+            return { ...v, units: nextUnits, publicQty: v.published ? avail : v.publicQty };
+          }
+          const br = inv.branchId || 'b1';
+          const nextQtyByBranch = { ...(v.qtyByBranch || {}), [br]: Number(v.qtyByBranch?.[br] || 0) + (hit.qty || 1) };
+          const totalAvail = Object.values(nextQtyByBranch).reduce((a, b) => a + Number(b), 0);
+          return { ...v, qtyByBranch: nextQtyByBranch, publicQty: v.published ? totalAvail : v.publicQty };
+        }),
+      })) : prev.products;
+
+      return {
+        ...prev,
+        idCounters,
+        products,
+        cellioOrders: prev.cellioOrders.map((o) => (o.id === orderId ? { ...o, status: 'cancelled_credit_note', creditNoteId: cnId, cancelReason: reason } : o)),
+        invoices: prev.invoices.map((i) => (i.id === ord.invoiceId ? { ...i, status: 'Returned', creditNoteId: cnId, returnReason: reason } : i)),
+        sellerSettlements: (prev.sellerSettlements || []).map((s) => (s.orderId === orderId ? { ...s, status: 'Reversed (Credit Note)', commissionAmount: 0, netPayableToSeller: 0, creditNoteId: cnId } : s)),
+        auditLog: logAudit(prev, `Cancelled/returned ${orderId} → Credit Note ${cnId} (invoice history preserved)`),
+      };
+    });
+    toast('Order cancelled/returned — Credit Note issued, stock released & settlement reversed.', 'warning');
+  }, [toast]);
+
   const value = {
     state, updateState, activeRoute, navigate, routeIntent, clearRouteIntent,
     globalSearch, setGlobalSearch, toasts, toast, dismissToast, t,
@@ -2049,6 +2363,7 @@ export function BusinessProvider({ children }) {
     addMasterItemToInventory, applyMasterLotMovement, toggleSaveMasterItem,
     submitMasterCatalogRequest, advanceMasterCatalogRequest, publishMasterEligibleItem, recordMasterImport,
     savePolicy, togglePolicyActive, logWarrantyClaim,
+    acceptCellioOrderAndAutoInvoice, cancelOrReturnCellioOrder,
     workspace, switchWorkspace,
     receiveUdhariPayment, exportBackupJSON, importBackupJSON, resetDemoData,
     genId, nowDate, nowStamp,

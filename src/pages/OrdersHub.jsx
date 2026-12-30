@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Truck, CheckCircle2, PackageCheck, FileText, CreditCard, XCircle, Wrench, Send, ShoppingBag } from 'lucide-react';
+import { Truck, CheckCircle2, PackageCheck, FileText, CreditCard, XCircle, Wrench, Send, ShoppingBag, Printer, RotateCcw } from 'lucide-react';
 import { useBusiness } from '../context/BusinessContext';
 import { PageHeader, Card, Button, Badge, Tabs, formatINR } from '../components/UI';
+import { openA4InvoicePrintWindow } from '../utils/invoiceTemplates';
 
 const BUY_NOW_ORDERS_KEY = 'cellio_buy_now_orders_v1';
 const FULFILMENT_STEPS = [
@@ -35,12 +36,13 @@ export function OrdersHub() {
   const {
     state, transitionB2BOrder, receiveB2BOrderGRN,
     recordB2BOrderInvoice, recordB2BOrderPayment, updateReservationStatus,
-    transitionServiceOrder,
+    transitionServiceOrder, acceptCellioOrderAndAutoInvoice, cancelOrReturnCellioOrder, toast,
   } = useBusiness();
-  const [tab, setTab] = useState('all'); // all | buy_now | purchases | sales | services | part_requests | holds
+  const [tab, setTab] = useState('buy_now'); // default to Cellio Orders so accepted auto-invoices show immediately!
   const [buyNowOrders, setBuyNowOrders] = useState(() => {
     try { return JSON.parse(localStorage.getItem(BUY_NOW_ORDERS_KEY) || '[]'); } catch { return []; }
   });
+  const autoCellioOrders = state.cellioOrders || [];
 
   const advanceBuyNowStep = (orderId, stepKey) => {
     const next = buyNowOrders.map((o) => {
@@ -79,8 +81,8 @@ export function OrdersHub() {
         active={tab}
         onChange={setTab}
         tabs={[
+          { id: 'buy_now', label: 'Cellio Orders (Auto-Invoice)', count: autoCellioOrders.length + buyNowOrders.length, icon: ShoppingBag },
           { id: 'all', label: 'All B2B Orders', count: orders.length },
-          { id: 'buy_now', label: 'Buy Now Orders', count: buyNowOrders.length, icon: ShoppingBag },
           { id: 'purchases', label: 'Wholesale Purchases', count: orders.filter((o) => o.direction === 'purchase').length },
           { id: 'sales', label: 'Incoming Sales', count: orders.filter((o) => o.direction === 'sale').length },
           { id: 'services', label: 'B2B Service Orders', count: serviceOrders.length, icon: Wrench },
@@ -91,9 +93,70 @@ export function OrdersHub() {
 
       {tab === 'buy_now' ? (
         <div className="space-y-3">
-          {buyNowOrders.length === 0 ? (
-            <Card><div className="py-6 text-center text-xs text-[#64748B]">No customer Buy Now orders yet. Confirm one from the Consumer Product Detail Page to see the 8-step fulfilment workflow here.</div></Card>
-          ) : buyNowOrders.map((ord) => {
+          {autoCellioOrders.map((ord) => {
+            const linkedInv = (state.invoices || []).find((i) => i.id === ord.invoiceId);
+            const isCancelled = ord.status === 'cancelled_credit_note';
+            return (
+              <Card key={ord.id}>
+                <div className="space-y-3 text-xs">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-extrabold text-[#103FA3] font-mono">{ord.id}</span>
+                        <Badge tone={isCancelled ? 'red' : 'green'}>
+                          {isCancelled ? `Credit Note ${ord.creditNoteId || ''}` : `Auto-Invoice ${ord.invoiceId} Ready`}
+                        </Badge>
+                        <Badge tone="blue">Template B (Marketplace)</Badge>
+                      </div>
+                      <div className="text-sm font-bold text-[#172033]">{ord.productName} {ord.variant ? `(${ord.variant})` : ''}</div>
+                      <div className="text-[#475569]">
+                        Customer: <strong>{ord.customerName}</strong> · Delivery: {ord.deliveryMode}
+                        {ord.imeiMasked ? ` · Unit: ${ord.imeiMasked}` : ''}
+                      </div>
+                      <div className="text-[11px] text-[#16865B] font-semibold">
+                        Policy Snapshot Locked: {ord.policyRef} · No manual invoice creation needed — just print &amp; pack.
+                      </div>
+                    </div>
+                    <div className="text-right tabular">
+                      <div className="text-lg font-extrabold text-[#172033]">{formatINR(ord.finalPrice)}</div>
+                      <div className="text-[11px] text-[#64748B]">{ord.paymentMode}</div>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-[#F1F5F9]">
+                    {linkedInv && (
+                      <Button
+                        size="xs"
+                        icon={Printer}
+                        onClick={() => {
+                          const ok = openA4InvoicePrintWindow(linkedInv, state.businessProfile, { autoPrint: true });
+                          if (!ok) toast('Allow pop-ups to print or save A4 PDF.', 'warning');
+                        }}
+                      >
+                        Print A4 Invoice ({ord.invoiceId})
+                      </Button>
+                    )}
+                    {!isCancelled && (
+                      <Button size="xs" variant="danger" icon={RotateCcw} onClick={() => cancelOrReturnCellioOrder(ord.id, 'Cancelled before dispatch')}>
+                        Cancel / Credit Note
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </Card>
+            );
+          })}
+
+          {autoCellioOrders.length === 0 && buyNowOrders.length === 0 && (
+            <Card>
+              <div className="py-6 text-center text-xs text-[#64748B] space-y-2">
+                <div>No accepted Cellio Marketplace orders yet.</div>
+                <div>Click <strong>&ldquo;Order Alert&rdquo;</strong> in the top bar and hit <strong>Accept Order</strong> — the system automatically reserves stock, issues Seller Invoice (`INVM-...`), locks the Policy Snapshot &amp; readies the A4 PDF for printing.</div>
+              </div>
+            </Card>
+          )}
+
+          {buyNowOrders.map((ord) => {
+            const existingAuto = autoCellioOrders.find((x) => x.id === ord.id);
             const doneCount = FULFILMENT_STEPS.filter(([k]) => ord.steps?.[k]).length;
             return (
               <Card key={ord.id}>
@@ -111,7 +174,11 @@ export function OrdersHub() {
                     </div>
                     <div className="text-right tabular">
                       <div className="text-lg font-extrabold text-[#172033]">{formatINR(ord.finalPrice)}</div>
-                      <div className="text-[11px] text-[#16865B] font-semibold">Locked Offer</div>
+                      {!existingAuto && (
+                        <Button size="xs" className="mt-1" onClick={() => acceptCellioOrderAndAutoInvoice(ord)}>
+                          Accept &amp; Auto-Invoice
+                        </Button>
+                      )}
                     </div>
                   </div>
                   <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-2 border-t border-[#F1F5F9]">

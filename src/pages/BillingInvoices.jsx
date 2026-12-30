@@ -30,11 +30,11 @@ const makeIdemKey = () => `idem_${Date.now().toString(36)}_${Math.random().toStr
 
 export function BillingInvoices() {
   const {
-    state, updateState, completeSale, reverseInvoice, navigate,
+    state, updateState, completeSale, reverseInvoice, cancelOrReturnCellioOrder, navigate,
     can, canViewFinancials, toast, genId, nowDate,
   } = useBusiness();
 
-  const [tab, setTab] = useState('create'); // create | invoices | drafts | quotations | returns | used_buy
+  const [tab, setTab] = useState('create'); // create | cellio_auto | invoices | drafts | quotations | returns | used_buy
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState([]);
   const [customerId, setCustomerId] = useState('');
@@ -425,6 +425,11 @@ export function BillingInvoices() {
       .filter((inv) => !q || `${inv.id} ${inv.customerName} ${inv.cellioOrderId || ''}`.toLowerCase().includes(q));
   }, [state.invoices, sourceFilter, invoiceSearch]);
 
+  const autoCellioInvoices = useMemo(
+    () => (state.invoices || []).filter((inv) => isCellioMarketplaceInvoice(inv.source) || inv.workflow === 'auto_cellio_marketplace'),
+    [state.invoices]
+  );
+
   const realQuotations = useMemo(() => (state.invoices || []).filter((inv) => inv.type === 'Quotation'), [state.invoices]);
   const realReturns = useMemo(() => (state.invoices || []).filter((inv) => inv.status === 'Returned' || inv.status === 'Reversed'), [state.invoices]);
   const realDrafts = state.invoiceDrafts || [];
@@ -466,7 +471,8 @@ export function BillingInvoices() {
         active={tab}
         onChange={setTab}
         tabs={[
-          { id: 'create', label: 'Create Invoice', icon: Receipt },
+          { id: 'create', label: 'Create Walk-in Invoice', icon: Receipt },
+          { id: 'cellio_auto', label: 'Cellio Auto-Invoices', count: autoCellioInvoices.length, icon: ShieldCheck },
           { id: 'invoices', label: 'All Invoices', count: realSalesInvoices.length, icon: FileText },
           { id: 'drafts', label: 'Saved Drafts', count: realDrafts.length, icon: Save },
           { id: 'quotations', label: 'Quotations', count: realQuotations.length, icon: FileText },
@@ -474,6 +480,64 @@ export function BillingInvoices() {
           { id: 'used_buy', label: 'Used Voucher', count: realVouchers.length, icon: Smartphone },
         ]}
       />
+
+      {tab === 'cellio_auto' && (
+        <Card
+          title="Auto-Generated Cellio Marketplace Invoices (Template B)"
+          subtitle="Created automatically when you accept an order in Orders or Order Alert. No manual invoice creation or duplicate IMEI entry required."
+          bodyClass="p-0"
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs min-w-[760px]">
+              <thead className="bg-slate-50 border-b border-[#E2E8F0] text-[#64748B]">
+                <tr>
+                  <th className="px-4 py-2.5 text-left">Seller Inv # / Date</th>
+                  <th className="px-4 py-2.5 text-left">Cellio Order #</th>
+                  <th className="px-4 py-2.5 text-left">Customer &amp; Item</th>
+                  <th className="px-4 py-2.5 text-left">Status</th>
+                  <th className="px-4 py-2.5 text-right">Amount</th>
+                  <th className="px-4 py-2.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 tabular">
+                {autoCellioInvoices.map((inv) => {
+                  const isCancelled = inv.status === 'Returned' || inv.status === 'Reversed';
+                  return (
+                    <tr key={inv.id} className="hover:bg-[#EFF5FF]/40">
+                      <td className="px-4 py-3">
+                        <div className="font-bold text-[#103FA3] font-mono">{inv.id}</div>
+                        <div className="text-[10px] text-[#64748B]">{inv.date} {inv.time}</div>
+                      </td>
+                      <td className="px-4 py-3 font-mono font-bold text-[#172033]">{inv.cellioOrderId || '—'}</td>
+                      <td className="px-4 py-3">
+                        <div className="font-semibold">{inv.customerName}</div>
+                        <div className="text-[10px] text-[#64748B]">{inv.items?.[0]?.name || ''}</div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge tone={isCancelled ? 'red' : 'green'}>{isCancelled ? `Credit Note ${inv.creditNoteId || ''}` : (inv.status || 'Ready to Print')}</Badge>
+                      </td>
+                      <td className="px-4 py-3 text-right font-extrabold">{formatINR(inv.total)}</td>
+                      <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+                        <Button size="xs" icon={Printer} onClick={() => { setPreviewMode('a4'); setPreviewInv(inv); }}>Print A4</Button>
+                        {!isCancelled && inv.cellioOrderId && (
+                          <Button size="xs" variant="danger" icon={RotateCcw} onClick={() => cancelOrReturnCellioOrder(inv.cellioOrderId, 'Returned / Cancelled')}>Cancel / CN</Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {autoCellioInvoices.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center text-[#64748B]">
+                      No auto-generated Cellio Marketplace invoices yet. Click <strong>&ldquo;Order Alert&rdquo;</strong> in the top header and press <strong>Accept Order</strong> to test automatic invoice generation.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
 
       {tab === 'create' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -670,35 +734,27 @@ export function BillingInvoices() {
                   {showAdvanced && (
                     <div className="p-3 bg-[#F8FAFD] border-t border-[#E2E8F0] space-y-3 text-xs">
                       <div>
-                        <div className="label-base mb-1">Transaction Source (determines Template A vs B &amp; commission)</div>
+                        <div className="label-base mb-1">Walk-in / Direct Source (Always ₹0 Cellio Commission · Template A)</div>
                         <div className="flex flex-wrap gap-1.5">
-                          {TRANSACTION_SOURCES.map((s) => (
+                          {TRANSACTION_SOURCES.filter((s) => !isCellioMarketplaceInvoice(s.id)).map((s) => (
                             <button
                               key={s.id}
                               type="button"
                               onClick={() => setSelectedSource(s.id)}
                               className={`px-2.5 py-1 rounded-full border font-bold text-[11px] cursor-pointer transition ${
                                 selectedSource === s.id
-                                  ? (s.commissionEligible ? 'bg-[#FFB800] text-[#172033] border-[#FFB800]' : 'bg-[#16865B] text-white border-[#16865B]')
+                                  ? 'bg-[#16865B] text-white border-[#16865B]'
                                   : 'bg-white border-[#E2E8F0] text-[#475569]'
                               }`}
                             >
-                              {s.label} {s.commissionEligible ? '• Fee' : '• ₹0'}
+                              {s.label} • ₹0
                             </button>
                           ))}
                         </div>
-                      </div>
-                      {isCellioMarketplaceInvoice(selectedSource) && (
-                        <div>
-                          <label className="label-base">Cellio Order / Reservation ID *</label>
-                          <input
-                            className="input-base font-mono"
-                            placeholder="e.g. VM-1042 or ORD-9811"
-                            value={cellioOrderId}
-                            onChange={(e) => setCellioOrderId(e.target.value)}
-                          />
+                        <div className="mt-1.5 text-[10px] text-[#103FA3] bg-[#EFF5FF] rounded-lg px-2.5 py-1.5">
+                          <strong>Cellio Marketplace orders</strong> auto-generate Template B invoices when accepted in <strong>Orders</strong> — no manual entry here!
                         </div>
-                      )}
+                      </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div><label className="label-base">Discount (₹)</label><input className="input-base tabular" type="number" min="0" value={discount} onChange={(e) => setDiscount(e.target.value)} /></div>
                         <div><label className="label-base">Exchange Credit (₹)</label><input className="input-base tabular" type="number" min="0" value={exchangeCredit} onChange={(e) => setExchangeCredit(e.target.value)} /></div>
