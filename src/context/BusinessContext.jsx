@@ -13,6 +13,7 @@ import { TRANSLATIONS } from '../i18n/translations';
 import { validateSlabs, validateOrderQty, calculateLinePricing, groupCartBySupplier, canTransitionB2BOrder, computePoolAllocation } from '../utils/pricing';
 import { enforceSupplierEvidenceStatus } from '../utils/compatibility';
 import { applySharedLotMovement, canPublishMasterRecord, CATALOG_REQUEST_STAGES } from '../utils/masterCatalog';
+import { computeInvoiceTaxBreakdown } from '../utils/invoiceTemplates';
 import {
   DEVICE_BRANDS, DEVICE_MODELS, DEVICE_VARIANTS, CANONICAL_PARTS,
   PART_COMPATIBILITIES, B2B_SERVICES_SEED, SUPPLIER_STOREFRONTS,
@@ -63,6 +64,8 @@ export function BusinessProvider({ children }) {
             masterImportHistory: Array.isArray(parsed.masterImportHistory) ? parsed.masterImportHistory : seed.masterImportHistory,
             savedMasterIds: Array.isArray(parsed.savedMasterIds) ? parsed.savedMasterIds : seed.savedMasterIds,
             publishedMasterAccessories: Array.isArray(parsed.publishedMasterAccessories) ? parsed.publishedMasterAccessories : [],
+            invoiceDrafts: Array.isArray(parsed.invoiceDrafts) ? parsed.invoiceDrafts : [],
+            usedPurchaseVouchers: Array.isArray(parsed.usedPurchaseVouchers) ? parsed.usedPurchaseVouchers : [],
             wholesaleCatalog: (parsed.wholesaleCatalog || []).some((w) => w.canonicalPartId)
               ? parsed.wholesaleCatalog.map((w) => (
                   w.pillar === 'spare_parts' && /gsmarena\.com/i.test(w.img || '')
@@ -567,15 +570,26 @@ export function BusinessProvider({ children }) {
     return { ok: true };
   }, [checkDuplicateIMEI, toast]);
 
-  // FIXED: Atomic POS Sale with REAL stock-state & oversell validation inside transaction!
-  const completeSale = useCallback(({ customerId, customerName, branchId = 'b1', cart, discount = 0, applyTax = false, payments = [], type = 'Sale', exchangeCredit = 0, fulfillingReservationId = '' }) => {
+  // FIXED: Atomic POS Sale with STRICT branch stock, idempotency, negative margin preservation & source attribution!
+  const completeSale = useCallback(({
+    customerId, customerName, customerPhone = '', customerGstin = '', branchId = 'b1',
+    cart, discount = 0, applyTax = false, taxInclusive = false, interState = false,
+    payments = [], type = 'Sale', exchangeCredit = 0, fulfillingReservationId = '',
+    source = 'walk_in', cellioOrderId = '', gifts = '', idempotencyKey = '',
+  }) => {
     if (!cart.length) {
       toast('Add at least one item to bill', 'error');
       return { ok: false };
     }
     let result = { ok: false, error: '' };
     setState((prev) => {
-      // Pre-validate every cart item against live store state
+      // Duplicate submission guard
+      if (idempotencyKey && prev.invoices.some((x) => x.idempotencyKey === idempotencyKey)) {
+        result = { ok: false, error: 'Duplicate invoice submission prevented.' };
+        return prev;
+      }
+
+      // Pre-validate every cart item strictly against SELECTED BRANCH stock!
       if (type === 'Sale') {
         const seenUnitIds = new Set();
         for (const ci of cart) {
@@ -597,11 +611,15 @@ export function BusinessProvider({ children }) {
               result = { ok: false, error: `Cannot sell ${ci.name}: unit is currently ${u?.status || 'missing'}.` };
               return prev;
             }
+            if (u.branchId && branchId && u.branchId !== branchId) {
+              result = { ok: false, error: `Unit belongs to branch ${u.branchId}, not selected branch ${branchId}.` };
+              return prev;
+            }
           } else {
-            const totalAvail = Object.values(v.qtyByBranch || {}).reduce((a, b) => a + Number(b), 0);
+            const branchAvail = Number(v.qtyByBranch?.[branchId] || 0);
             const requested = cart.filter((x) => x.variantId === v.id).reduce((s, x) => s + x.qty, 0);
-            if (totalAvail < requested) {
-              result = { ok: false, error: `Insufficient stock for ${ci.name}: ${totalAvail} available, ${requested} requested.` };
+            if (branchAvail < requested) {
+              result = { ok: false, error: `Insufficient stock in selected branch for ${ci.name}: ${branchAvail} available, ${requested} requested.` };
               return prev;
             }
           }
@@ -610,16 +628,27 @@ export function BusinessProvider({ children }) {
 
       const prefix = type === 'Quotation' ? 'QTN' : (prev.businessProfile.invoicePrefix || 'INV');
       const { id: invId, idCounters } = nextId(prev, prefix);
-      const subtotal = cart.reduce((s, item) => s + item.unitPrice * item.qty, 0);
-      const afterDisc = Math.max(0, subtotal - Number(discount || 0) - Number(exchangeCredit || 0));
-      const enabledRates = new Set(prev.taxRules.filter((tr) => tr.enabled).map((tr) => tr.rate));
-      const taxAmount = applyTax && prev.businessProfile.taxEnabled
-        ? Math.round(cart.reduce((s, item) => s + (enabledRates.has(item.taxRate) ? (item.unitPrice * item.qty * (item.taxRate || 0)) / 100 : 0), 0))
-        : 0;
-      const total = Math.max(0, afterDisc + taxAmount);
+      const effectiveApplyTax = Boolean(applyTax && prev.businessProfile.taxEnabled);
+      const enabledRates = new Set(prev.taxRules.filter((tr) => tr.enabled).map((tr) => Number(tr.rate)));
+      const normalizedCart = cart.map((item) => ({
+        ...item,
+        taxRate: enabledRates.has(Number(item.taxRate)) ? Number(item.taxRate) : (effectiveApplyTax && enabledRates.size === 0 ? Number(item.taxRate) || 0 : 0),
+      }));
+      const breakdown = computeInvoiceTaxBreakdown(normalizedCart, {
+        discount: Number(discount || 0),
+        exchangeCredit: Number(exchangeCredit || 0),
+        taxInclusive: Boolean(taxInclusive),
+        interState: Boolean(interState),
+        applyTax: effectiveApplyTax,
+      });
+      const subtotal = breakdown.subtotal;
+      const taxAmount = breakdown.totalTax;
+      const total = breakdown.grandTotal;
       const costTotal = cart.reduce((s, item) => s + (Number(item.cost) || 0) * item.qty, 0);
       const paidAmount = Math.min(total, payments.filter((p) => p.mode !== 'Credit').reduce((s, p) => s + Number(p.amount || 0), 0));
-      const udhariAmount = Math.max(0, total - paidAmount);
+      const udhariAmount = Math.max(0, Math.round((total - paidAmount) * 100) / 100);
+      // Net revenue ex-tax for accurate gross profit (preserves negative margins!)
+      const netRevenueExTax = breakdown.taxableTotal;
 
       const movements = [];
       let products = prev.products;
@@ -637,15 +666,8 @@ export function BusinessProvider({ children }) {
               return { ...v, units: nextUnits, publicQty: v.published ? avail : v.publicQty, published: v.published && avail > 0, listingStatus: v.published && avail === 0 ? 'paused' : v.listingStatus };
             }
             const deductQty = matching.reduce((s, m) => s + m.qty, 0);
-            let rem = deductQty;
             const nextQtyByBranch = { ...(v.qtyByBranch || {}) };
-            const order = [branchId, ...Object.keys(nextQtyByBranch).filter((k) => k !== branchId)];
-            order.forEach((br) => {
-              if (rem <= 0 || !nextQtyByBranch[br]) return;
-              const take = Math.min(nextQtyByBranch[br], rem);
-              nextQtyByBranch[br] -= take;
-              rem -= take;
-            });
+            nextQtyByBranch[branchId] = Math.max(0, Number(nextQtyByBranch[branchId] || 0) - deductQty);
             const totalAvail = Object.values(nextQtyByBranch).reduce((a, b) => a + Number(b), 0);
             movements.push({ id: `SM-${Date.now().toString(36).slice(-4)}`, date: nowStamp(), item: `${p.brand} ${p.model} · ${v.label}`, sku: v.sku, qty: -deductQty, reason: `Sold via ${invId}`, branchId });
             return { ...v, qtyByBranch: nextQtyByBranch, publicQty: v.published ? totalAvail : v.publicQty, published: v.published && totalAvail > 0, listingStatus: v.published && totalAvail === 0 ? 'paused' : v.listingStatus };
@@ -653,15 +675,33 @@ export function BusinessProvider({ children }) {
         }));
       }
 
+      // Preserve source attribution automatically when fulfilling a Cellio reservation!
+      const effectiveSource = fulfillingReservationId ? 'cellio_reservation' : (source || 'walk_in');
+      const commissionEligible = effectiveSource === 'cellio_marketplace' || effectiveSource === 'cellio_reservation';
+
       const inv = {
         id: invId, type, date: nowDate(),
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }),
         branchId, customerId: customerId || '', customerName: customerName || 'Walk-in Customer',
-        items: cart.map((c) => ({ productId: c.productId, variantId: c.variantId, unitId: c.unitId || '', name: c.name, sku: c.sku, imei: c.imei || '', qty: c.qty, unitPrice: c.unitPrice, cost: c.cost || 0, taxRate: c.taxRate || 0 })),
+        customerPhone, customerGstin,
+        source: effectiveSource,
+        cellioOrderId: cellioOrderId || fulfillingReservationId || '',
+        commissionEligible,
+        gifts,
+        applyTax: effectiveApplyTax,
+        taxInclusive: Boolean(taxInclusive),
+        interState: Boolean(interState),
+        cgst: breakdown.cgst,
+        sgst: breakdown.sgst,
+        igst: breakdown.igst,
+        roundOff: breakdown.roundOff,
+        idempotencyKey: idempotencyKey || '',
+        items: normalizedCart.map((c) => ({ productId: c.productId, variantId: c.variantId, unitId: c.unitId || '', name: c.name, sku: c.sku, imei: c.imei || '', hsn: c.hsn || '8517', warranty: c.warranty || '', qty: c.qty, unitPrice: c.unitPrice, cost: c.cost || 0, taxRate: c.taxRate || 0 })),
         subtotal, discount: Number(discount || 0), exchangeCredit: Number(exchangeCredit || 0),
         taxAmount, total, paidAmount, udhariAmount, payments,
         status: type === 'Quotation' ? 'Quotation' : 'Completed',
-        grossProfit: Math.max(0, afterDisc - costTotal),
+        // FIXED: Preserve ACTUAL signed gross margin (including NEGATIVE margins — never cap to 0!)
+        grossProfit: Math.round((netRevenueExTax - costTotal) * 100) / 100,
       };
       result = { ok: true, invoice: inv };
 

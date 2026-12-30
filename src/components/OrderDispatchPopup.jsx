@@ -69,15 +69,12 @@ export function OrderDispatchPopup({ request, canViewFinancials, onAccept, onDec
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 tabular">
-            <div className="rounded-xl bg-[#EFF5FF] border border-[#DCE8FF] p-3">
+          <div className="rounded-xl bg-[#EFF5FF] border border-[#DCE8FF] p-3 tabular flex items-center justify-between">
+            <div>
               <div className="text-[10px] font-bold text-[#103FA3] uppercase">Customer-Agreed Price</div>
-              <div className="text-lg font-extrabold text-[#172033]">{formatINR(request.sellingPrice)}</div>
+              <div className="text-xl font-extrabold text-[#172033]">{formatINR(request.sellingPrice)}</div>
             </div>
-            <div className="rounded-xl bg-[#F8FAFD] border border-[#E2E8F0] p-3">
-              <div className="text-[10px] font-bold text-[#64748B] uppercase">Cellio Commission</div>
-              <div className="text-lg font-extrabold text-[#B7791F]">{formatINR(request.commission)}</div>
-            </div>
+            <Badge tone="blue">Qty: {request.qty}</Badge>
           </div>
 
           <div className="space-y-1.5 rounded-xl bg-[#F8FAFD] border border-[#E2E8F0] p-3">
@@ -92,16 +89,15 @@ export function OrderDispatchPopup({ request, canViewFinancials, onAccept, onDec
             </div>
           </div>
 
-          {/* STRICT RBAC: Cost, Margin & Contribution visible ONLY to authorized finance roles */}
+          {/* Confidential commission stays strictly inside Finance & Settlements — NEVER inside incoming order popups! */}
           {canViewFinancials ? (
-            <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3 grid grid-cols-3 gap-2 tabular text-center">
+            <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3 grid grid-cols-2 gap-2 tabular text-center">
               <div><div className="text-[10px] text-[#166534]">Landed Cost</div><div className="font-extrabold text-[#172033]">{formatINR(request.landedCost)}</div></div>
               <div><div className="text-[10px] text-[#166534]">Gross Margin</div><div className="font-extrabold text-[#103FA3]">{formatINR(request.grossMargin)}</div></div>
-              <div><div className="text-[10px] text-[#166534]">Est. Contrib.</div><div className="font-extrabold text-[#16865B]">{formatINR(request.contribution)}</div></div>
             </div>
           ) : (
             <div className="rounded-xl bg-slate-100 border border-[#E2E8F0] px-3 py-2 text-[11px] text-[#64748B]">
-              Purchase cost, margin &amp; contribution are hidden for your active role.
+              Purchase cost &amp; margin are hidden for your active role.
             </div>
           )}
 

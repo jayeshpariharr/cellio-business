@@ -147,7 +147,7 @@ export function Dashboard() {
   }, [m, isModuleEnabled]);
 
   const quickActions = [
-    { label: 'New Bill', icon: Receipt, route: 'pos', show: isModuleEnabled('pos'), tone: 'primary' },
+    { label: 'Create Invoice', icon: Receipt, route: 'billing_invoices', show: isModuleEnabled('pos'), tone: 'primary' },
     { label: 'Add Stock', icon: Plus, route: 'inventory', intent: { openAdd: true }, show: isModuleEnabled('inventory') },
     { label: 'New Repair', icon: Wrench, route: 'repair_jobs', intent: { openNewJob: true }, show: isModuleEnabled('repair_jobs'), tone: 'amber' },
     { label: 'Udhar / Khata', icon: Wallet, route: 'customers', show: isModuleEnabled('customers') },
@@ -274,7 +274,7 @@ export function Dashboard() {
       {/* 3. Explainable KPI Row (honest accrual vs cash labels!) */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5">
         {(scope === 'all' || scope === 'retail') && isModuleEnabled('pos') && (
-          <KpiCard label={`Retail Billed (${periodLabel})`} value={formatINR(m.retailSales)} icon={IndianRupee} tone="blue" sub={`${m.periodInvoices.length} completed bill(s) · accrual`} onClick={() => navigate('pos')} />
+          <KpiCard label={`Retail Billed (${periodLabel})`} value={formatINR(m.retailSales)} icon={IndianRupee} tone="blue" sub={`${m.periodInvoices.length} completed bill(s) · accrual`} onClick={() => navigate('billing_invoices')} />
         )}
         {(scope === 'all' || scope === 'repair') && isModuleEnabled('repair_jobs') && (
           <KpiCard label={`Repair Collected (${periodLabel})`} value={formatINR(m.periodRepairCollected)} icon={Wrench} tone="green" sub={`${m.activeJobs.length} active · cash basis`} onClick={() => navigate('repair_jobs')} />

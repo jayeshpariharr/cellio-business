@@ -6,6 +6,7 @@ import { Dashboard } from './pages/Dashboard';
 import { RetailInventory } from './pages/RetailInventory';
 import { POSBilling } from './pages/POSBilling';
 import { BillingInvoices } from './pages/BillingInvoices';
+import { SmartDispatchSim } from './pages/SmartDispatchSim';
 import { PurchasesSuppliers } from './pages/PurchasesSuppliers';
 import { RepickExchange } from './pages/RepickExchange';
 import { AcquireDevices } from './pages/AcquireDevices';
@@ -34,8 +35,9 @@ import { Card, Button } from './components/UI';
 const ROUTE_MAP = {
   dashboard: Dashboard,
   inventory: RetailInventory,
-  pos: POSBilling,
+  pos: BillingInvoices,
   billing_invoices: BillingInvoices,
+  dispatch_sim: SmartDispatchSim,
   purchases: PurchasesSuppliers,
   repick: RepickExchange,
   acquire: AcquireDevices,
@@ -69,7 +71,7 @@ export default function App() {
   }
 
   const Page = ROUTE_MAP[activeRoute] || Dashboard;
-  const alwaysOpen = activeRoute === 'dashboard' || activeRoute === 'settings' || activeRoute === 'orders' || activeRoute === 'wholesale_sell' || activeRoute === 'master_catalog' || activeRoute === 'profit_commission' || activeRoute === 'billing_invoices';
+  const alwaysOpen = activeRoute === 'dashboard' || activeRoute === 'settings' || activeRoute === 'orders' || activeRoute === 'dispatch_sim' || activeRoute === 'wholesale_sell' || activeRoute === 'master_catalog' || activeRoute === 'profit_commission' || activeRoute === 'billing_invoices';
   const moduleDisabled = !alwaysOpen && !isModuleEnabled(activeRoute);
   const restricted = !alwaysOpen && !can(activeRoute === 'wholesale_sell' ? 'wholesale' : activeRoute, 'view');
 

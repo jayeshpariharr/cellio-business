@@ -29,8 +29,14 @@ const UNIFIED_NAV = [
       { id: 'schemes', label: 'Brand Schemes', module: 'schemes' },
     ],
   },
-  { id: 'orders', label: 'Orders', icon: FileText, defaultRoute: 'orders', routes: [{ id: 'orders', label: 'All Orders & Holds', always: true }] },
-  { id: 'billing', label: 'Billing & Invoices', icon: Receipt, defaultRoute: 'billing_invoices', routes: [{ id: 'billing_invoices', label: 'Billing & Invoices', always: true }] },
+  {
+    id: 'orders', label: 'Orders', icon: FileText, defaultRoute: 'orders',
+    routes: [
+      { id: 'orders', label: 'All Orders & Holds', always: true },
+      { id: 'dispatch_sim', label: 'Smart Dispatch (Sim)', always: true },
+    ],
+  },
+  { id: 'billing', label: 'Sales & Billing', icon: Receipt, defaultRoute: 'billing_invoices', routes: [{ id: 'billing_invoices', label: 'Sales & Billing', always: true }] },
   {
     id: 'acquire', label: 'Acquire', icon: HandCoins, defaultRoute: 'acquire',
     routes: [
@@ -54,9 +60,8 @@ const UNIFIED_NAV = [
     ],
   },
   {
-    id: 'business', label: 'Business', icon: Building2, defaultRoute: 'pos',
+    id: 'business', label: 'Business', icon: Building2, defaultRoute: 'customers',
     routes: [
-      { id: 'pos', label: 'POS Billing', module: 'pos' },
       { id: 'customers', label: 'Customers & Udhari', module: 'customers' },
       { id: 'purchases', label: 'Purchases & Suppliers', module: 'purchases' },
       { id: 'finance', label: 'Finance & Cashbook', module: 'finance' },
@@ -99,10 +104,8 @@ export function Layout({ children }) {
     qty: 1,
     image: 'https://fdn2.gsmarena.com/vv/bigpic/google-pixel-9a.jpg',
     sellingPrice: 42999,
-    commission: 315,
     landedCost: 33800,
     grossMargin: 2640,
-    contribution: 1975,
     gifts: ['Back Cover', '9H Glass'],
     distanceKm: 2.3,
     prepMins: 20,
@@ -181,7 +184,7 @@ export function Layout({ children }) {
       { id: 'dashboard', label: 'My Biz', icon: Building2 },
     ];
     if (mode === 'retail') {
-      if (isModuleEnabled('pos') && can('pos')) base.push({ id: 'pos', label: t('new_bill'), icon: Receipt });
+      if (isModuleEnabled('pos') && can('pos')) base.push({ id: 'billing_invoices', label: 'Create Invoice', icon: Receipt });
       if (isModuleEnabled('inventory') && can('inventory')) base.push({ id: 'inventory', label: t('stock'), icon: Package });
     } else if (mode === 'repair') {
       if (isModuleEnabled('repair_jobs') && can('repair_jobs')) base.push({ id: 'repair_jobs', label: 'Repairs', icon: Wrench });
