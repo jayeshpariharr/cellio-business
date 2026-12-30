@@ -22,6 +22,7 @@ import { CustomersUdhari } from './pages/CustomersUdhari';
 import { MarketplaceCenter } from './pages/MarketplaceCenter';
 import { StaffAttendance } from './pages/StaffAttendance';
 import { Finance } from './pages/Finance';
+import { ProfitCommission } from './pages/ProfitCommission';
 import { BrandSchemes } from './pages/BrandSchemes';
 import { CellioAds } from './pages/CellioAds';
 import { Entitlements } from './pages/Entitlements';
@@ -50,6 +51,7 @@ const ROUTE_MAP = {
   marketplace: MarketplaceCenter,
   staff: StaffAttendance,
   finance: Finance,
+  profit_commission: ProfitCommission,
   schemes: BrandSchemes,
   ads: CellioAds,
   entitlements: Entitlements,
@@ -65,7 +67,7 @@ export default function App() {
   }
 
   const Page = ROUTE_MAP[activeRoute] || Dashboard;
-  const alwaysOpen = activeRoute === 'dashboard' || activeRoute === 'settings' || activeRoute === 'orders' || activeRoute === 'wholesale_sell' || activeRoute === 'master_catalog';
+  const alwaysOpen = activeRoute === 'dashboard' || activeRoute === 'settings' || activeRoute === 'orders' || activeRoute === 'wholesale_sell' || activeRoute === 'master_catalog' || activeRoute === 'profit_commission';
   const moduleDisabled = !alwaysOpen && !isModuleEnabled(activeRoute);
   const restricted = !alwaysOpen && !can(activeRoute === 'wholesale_sell' ? 'wholesale' : activeRoute, 'view');
 

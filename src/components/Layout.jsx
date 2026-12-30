@@ -58,6 +58,7 @@ const UNIFIED_NAV = [
       { id: 'customers', label: 'Customers & Udhari', module: 'customers' },
       { id: 'purchases', label: 'Purchases & Suppliers', module: 'purchases' },
       { id: 'finance', label: 'Finance & Cashbook', module: 'finance' },
+      { id: 'profit_commission', label: 'Margins & Commission', always: true },
       { id: 'staff', label: 'Staff & Payroll', module: 'staff' },
       { id: 'reports', label: 'Reports & Audit', module: 'reports' },
       { id: 'entitlements', label: 'Plans & KYB', module: 'entitlements' },
