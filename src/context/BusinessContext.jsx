@@ -14,6 +14,7 @@ import { validateSlabs, validateOrderQty, calculateLinePricing, groupCartBySuppl
 import { enforceSupplierEvidenceStatus } from '../utils/compatibility';
 import { applySharedLotMovement, canPublishMasterRecord, CATALOG_REQUEST_STAGES } from '../utils/masterCatalog';
 import { computeInvoiceTaxBreakdown } from '../utils/invoiceTemplates';
+import { resolveExactInventoryAllocation } from '../utils/exactInventoryAllocation.js';
 import {
   DEFAULT_POLICY_TEMPLATES,
   generateInternalBarcode,
@@ -2035,7 +2036,12 @@ export function BusinessProvider({ children }) {
 
   // ========== AUTOMATIC CELLIO MARKETPLACE ORDER -> DRAFT -> PRE-DISPATCH A4 INVOICE ==========
   const acceptCellioOrderAndAutoInvoice = useCallback((orderInput = {}) => {
-    const orderId = String(orderInput.id || `ORD-${Date.now().toString(36).slice(-5).toUpperCase()}`);
+    const orderId = String(orderInput.id || '').trim();
+    if (!orderId) {
+      const error = 'Order ID is missing. Refresh the Cellio order before accepting it.';
+      toast(error, 'error');
+      return { ok: false, error };
+    }
     let outcome = { ok: false, error: '', invoice: null, order: null };
     setState((prev) => {
       // Duplicate invoice / order acceptance guard
@@ -2045,47 +2051,24 @@ export function BusinessProvider({ children }) {
         return prev;
       }
 
-      // Find exact matching available inventory unit & IMEI automatically (ZERO manual IMEI typing!)
-      const searchName = String(orderInput.model || orderInput.productName || '').toLowerCase();
-      let matchedProd = null;
-      let matchedVar = null;
-      let matchedUnit = null;
-      for (const p of prev.products || []) {
-        const hay = `${p.brand} ${p.model}`.toLowerCase();
-        if (searchName && !hay.includes(searchName.split(' ')[0]) && !searchName.includes(p.model.toLowerCase())) continue;
-        for (const v of p.variants || []) {
-          if (p.serialized) {
-            const free = (v.units || []).find((u) => u.status === 'Available');
-            if (free) { matchedProd = p; matchedVar = v; matchedUnit = free; break; }
-          } else {
-            const qty = Object.values(v.qtyByBranch || {}).reduce((a, b) => a + Number(b), 0);
-            if (qty > 0) { matchedProd = p; matchedVar = v; break; }
-          }
-        }
-        if (matchedProd) break;
+      // Resolve the exact product, variant, unit and branch. Display names are never allocation keys.
+      const allocation = resolveExactInventoryAllocation(prev.products || [], orderInput, orderId);
+      if (!allocation.ok) {
+        outcome = { ok: false, error: allocation.error };
+        return prev;
       }
-      // Fallback: pick first available serialized device in merchant inventory for demo order popup
-      if (!matchedProd) {
-        for (const p of prev.products || []) {
-          for (const v of p.variants || []) {
-            if (p.serialized) {
-              const free = (v.units || []).find((u) => u.status === 'Available');
-              if (free) { matchedProd = p; matchedVar = v; matchedUnit = free; break; }
-            }
-          }
-          if (matchedProd) break;
-        }
+      const { product: matchedProd, variant: matchedVar, unit: matchedUnit, branchId, qty } = allocation;
+      const unitPrice = Number(orderInput.unitPrice ?? orderInput.sellingPrice ?? orderInput.finalPrice ?? matchedVar.sellingPrice ?? 0);
+      if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+        outcome = { ok: false, error: 'The order has no valid agreed selling price. Refresh the quote before accepting it.' };
+        return prev;
       }
-
-      const branchId = matchedUnit?.branchId || (prev.branches[0]?.id || 'b1');
-      const qty = Math.max(1, Number(orderInput.qty) || 1);
-      const unitPrice = Number(orderInput.sellingPrice || orderInput.finalPrice || matchedVar?.sellingPrice || 0);
-      const costUnit = Number(matchedUnit?.cost || matchedVar?.purchasePrice || orderInput.landedCost || 0);
-      const itemTitle = orderInput.model || orderInput.productName || (matchedProd ? `${matchedProd.brand} ${matchedProd.model}` : 'Cellio Device');
-      const variantLabel = orderInput.variant || matchedVar?.label || '';
+      const costUnit = Number(matchedUnit?.cost ?? matchedVar.purchasePrice ?? 0);
+      const itemTitle = `${matchedProd.brand || ''} ${matchedProd.model || matchedProd.name || ''}`.trim();
+      const variantLabel = matchedVar.label || '';
       const fullItemName = variantLabel ? `${itemTitle} · ${variantLabel}` : itemTitle;
       const imei = matchedUnit?.imei1 || matchedUnit?.serial || '';
-      const taxRate = matchedProd ? Number(matchedProd.taxRate ?? 18) : 18;
+      const taxRate = Number(matchedProd.taxRate ?? prev.businessProfile.defaultTaxRate ?? 0);
       const effectiveApplyTax = Boolean(prev.businessProfile.taxEnabled);
       const discount = Math.max(0, Number(orderInput.discount || 0));
 
@@ -2094,12 +2077,12 @@ export function BusinessProvider({ children }) {
         variantId: matchedVar?.id || '',
         unitId: matchedUnit?.id || '',
         name: fullItemName,
-        category: matchedProd?.category || 'Smartphone',
-        sku: matchedVar?.sku || 'MP-AUTO',
+        category: matchedProd.category || 'Other',
+        sku: matchedVar.sku || '',
         imei,
-        hsn: matchedProd?.hsn || '8517',
-        warranty: matchedProd?.warranty || '1 Year Brand Warranty',
-        assignedPolicyIds: matchedProd?.assignedPolicyIds || [],
+        hsn: matchedProd.hsn || '',
+        warranty: matchedProd.warranty || '',
+        assignedPolicyIds: matchedProd.assignedPolicyIds || [],
         qty,
         unitPrice,
         cost: costUnit,
@@ -2180,7 +2163,7 @@ export function BusinessProvider({ children }) {
               variants: p.variants.map((v) => {
                 if (v.id !== matchedVar.id) return v;
                 if (p.serialized && matchedUnit) {
-                  const nextUnits = v.units.map((u) => (u.id === matchedUnit.id ? { ...u, status: 'Sold', soldInvoice: autoInvId, reservedFor: orderId } : u));
+                  const nextUnits = v.units.map((u) => (u.id === matchedUnit.id ? { ...u, status: 'Reserved', soldInvoice: '', reservationInvoice: autoInvId, reservedFor: orderId } : u));
                   const avail = nextUnits.filter((u) => u.status === 'Available').length;
                   return { ...v, units: nextUnits, publicQty: v.published ? avail : v.publicQty, published: v.published && avail > 0 };
                 }
@@ -2303,6 +2286,8 @@ export function BusinessProvider({ children }) {
       toast(`Invoice ${outcome.invoice.id} already exists for ${orderId} (duplicate prevented).`, 'info');
     } else if (outcome.ok) {
       toast(`Order accepted! Invoice ${outcome.invoice.id} automatically generated & ready to print.`, 'success');
+    } else {
+      toast(outcome.error || 'Order could not be accepted. Refresh and try again.', 'error');
     }
     return outcome;
   }, [toast]);
@@ -2321,7 +2306,9 @@ export function BusinessProvider({ children }) {
           const hit = (inv.items || []).find((it) => it.productId === p.id && it.variantId === v.id);
           if (!hit) return v;
           if (p.serialized && hit.unitId) {
-            const nextUnits = v.units.map((u) => (u.id === hit.unitId ? { ...u, status: 'Available', soldInvoice: '', reservedFor: '' } : u));
+            const nextUnits = v.units.map((u) => (u.id === hit.unitId && u.status === 'Reserved' && u.reservedFor === orderId
+              ? { ...u, status: 'Available', soldInvoice: '', reservationInvoice: '', reservedFor: '' }
+              : u));
             const avail = nextUnits.filter((u) => u.status === 'Available').length;
             return { ...v, units: nextUnits, publicQty: v.published ? avail : v.publicQty };
           }
