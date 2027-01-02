@@ -5,9 +5,11 @@ on:
     branches:
       - main
       - "codex/**"
+      - "feat/**"
   pull_request:
     branches:
       - main
+      - "codex/**"
 
 permissions:
   contents: read
