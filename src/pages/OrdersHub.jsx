@@ -3,6 +3,7 @@ import { Truck, CheckCircle2, PackageCheck, FileText, CreditCard, XCircle, Wrenc
 import { useBusiness } from '../context/BusinessContext';
 import { PageHeader, Card, Button, Badge, Tabs, formatINR } from '../components/UI';
 import { openA4InvoicePrintWindow } from '../utils/invoiceTemplates';
+import { resolveExactInventoryAllocation } from '../utils/exactInventoryAllocation.js';
 
 const BUY_NOW_ORDERS_KEY = 'cellio_buy_now_orders_v1';
 const FULFILMENT_STEPS = [
@@ -157,6 +158,11 @@ export function OrdersHub() {
 
           {buyNowOrders.map((ord) => {
             const existingAuto = autoCellioOrders.find((x) => x.id === ord.id);
+            const allocationCheck = resolveExactInventoryAllocation(state.products || [], ord, ord.id);
+            const canAcceptExactOrder = !ord.demoOnly && ord.fulfilmentEligible !== false && allocationCheck.ok;
+            const allocationBlockReason = ord.demoOnly
+              ? 'This is a simulated local offer, not a verified merchant stock allocation.'
+              : (allocationCheck.error || 'Exact stock allocation is not ready.');
             const doneCount = FULFILMENT_STEPS.filter(([k]) => ord.steps?.[k]).length;
             return (
               <Card key={ord.id}>
@@ -166,6 +172,7 @@ export function OrdersHub() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-extrabold text-[#103FA3]">{ord.id}</span>
                         <Badge tone={ord.status === 'completed' ? 'green' : ord.status === 'dispatched' ? 'blue' : 'amber'}>{ord.status}</Badge>
+                        {ord.demoOnly && <Badge tone="amber">Demo only</Badge>}
                         <Badge tone="slate">{doneCount}/8 steps</Badge>
                       </div>
                       <div className="text-sm font-bold text-[#172033]">{ord.productName} ({ord.variant})</div>
@@ -175,9 +182,10 @@ export function OrdersHub() {
                     <div className="text-right tabular">
                       <div className="text-lg font-extrabold text-[#172033]">{formatINR(ord.finalPrice)}</div>
                       {!existingAuto && (
-                        <Button size="xs" className="mt-1" onClick={() => acceptCellioOrderAndAutoInvoice(ord)}>
-                          Accept &amp; Auto-Invoice
+                        <Button size="xs" className="mt-1" disabled={!canAcceptExactOrder} onClick={() => acceptCellioOrderAndAutoInvoice(ord)}>
+                          {canAcceptExactOrder ? 'Accept & Auto-Invoice' : 'Awaiting exact stock allocation'}
                         </Button>
+                        {!canAcceptExactOrder && <div className="mt-1 max-w-xs text-[10px] leading-relaxed text-amber-700">{allocationBlockReason}</div>}
                       )}
                     </div>
                   </div>
