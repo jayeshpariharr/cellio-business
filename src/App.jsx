@@ -3,6 +3,7 @@ import { useBusiness } from './context/BusinessContext';
 import { Layout } from './components/Layout';
 import { AuthOnboarding } from './pages/AuthOnboarding';
 import { Dashboard } from './pages/Dashboard';
+import { ProductsDashboard } from './pages/ProductsDashboard';
 import { RetailInventory } from './pages/RetailInventory';
 import { POSBilling } from './pages/POSBilling';
 import { BillingInvoices } from './pages/BillingInvoices';
@@ -35,6 +36,7 @@ import { Card, Button } from './components/UI';
 
 const ROUTE_MAP = {
   dashboard: Dashboard,
+  products: ProductsDashboard,
   inventory: RetailInventory,
   pos: BillingInvoices,
   billing_invoices: BillingInvoices,
@@ -73,7 +75,7 @@ export default function App() {
   }
 
   const Page = ROUTE_MAP[activeRoute] || Dashboard;
-  const alwaysOpen = activeRoute === 'dashboard' || activeRoute === 'settings' || activeRoute === 'orders' || activeRoute === 'dispatch_sim' || activeRoute === 'repair_marketplace' || activeRoute === 'wholesale_sell' || activeRoute === 'master_catalog' || activeRoute === 'profit_commission' || activeRoute === 'billing_invoices';
+  const alwaysOpen = activeRoute === 'dashboard' || activeRoute === 'products' || activeRoute === 'settings' || activeRoute === 'orders' || activeRoute === 'dispatch_sim' || activeRoute === 'repair_marketplace' || activeRoute === 'wholesale_sell' || activeRoute === 'master_catalog' || activeRoute === 'profit_commission' || activeRoute === 'billing_invoices';
   const moduleDisabled = !alwaysOpen && !isModuleEnabled(activeRoute);
   const restricted = !alwaysOpen && !can(activeRoute === 'wholesale_sell' ? 'wholesale' : activeRoute, 'view');
 

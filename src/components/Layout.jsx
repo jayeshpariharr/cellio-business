@@ -4,7 +4,7 @@ import {
   BookOpen, Inbox, Users, Store, UserCheck, Wallet, Award, Megaphone, BarChart3,
   Settings, Menu, X, ChevronLeft, ChevronRight, Bell, Search, Globe, Shield,
   Building2, Calendar, WifiOff, RefreshCw, LogOut, CheckCircle2, AlertTriangle, Info,
-  HandCoins, MessageSquareQuote, FileText, Sparkles,
+  HandCoins, MessageSquareQuote, FileText, Sparkles, Boxes, Truck,
 } from 'lucide-react';
 import { useBusiness } from '../context/BusinessContext';
 import { BrandLogo } from './BrandLogo';
@@ -13,66 +13,78 @@ import { ROLES } from '../constants/config';
 import { LANGUAGES } from '../i18n/translations';
 import { Badge, Button } from './UI';
 
-// Unified 8-Destination Information Architecture (replaces fragmented 22-item sidebar!)
+// Persistent 14-section SaaS ERP Sidebar (connected directly to existing modules — zero duplicates!)
 const UNIFIED_NAV = [
-  { id: 'home', label: 'Home', icon: LayoutDashboard, defaultRoute: 'dashboard', routes: [{ id: 'dashboard', label: 'Today & Alerts', always: true }] },
-  { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag, defaultRoute: 'wholesale', routes: [{ id: 'wholesale', label: 'Wholesale Shopping', module: 'wholesale' }] },
-  { id: 'catalogue', label: 'Master Catalogue', icon: BookOpen, defaultRoute: 'master_catalog', routes: [{ id: 'master_catalog', label: 'Parts & Accessories Master', always: true }] },
+  { id: 'home', label: 'Dashboard', icon: LayoutDashboard, defaultRoute: 'dashboard', routes: [{ id: 'dashboard', label: 'Today & Alerts', always: true }] },
   {
-    id: 'sell', label: 'Sell', icon: Store, defaultRoute: 'marketplace',
+    id: 'products', label: 'Products', icon: Package, defaultRoute: 'products',
     routes: [
-      { id: 'marketplace', label: 'Consumer Listings', module: 'marketplace' },
-      { id: 'wholesale_sell', label: 'Wholesale Seller Studio', always: true },
-      { id: 'inquiries', label: 'Inquiries & Quotes', module: 'inquiries' },
-      { id: 'services', label: 'Service Catalogue', module: 'services' },
-      { id: 'ads', label: 'Cellio Ads', module: 'ads' },
-      { id: 'schemes', label: 'Brand Schemes', module: 'schemes' },
+      { id: 'products', label: 'All Products', always: true },
+      { id: 'repick', label: 'RePick Units', module: 'repick' },
+      { id: 'master_catalog', label: 'Master Catalogue', always: true },
     ],
   },
   {
-    id: 'orders', label: 'Orders', icon: FileText, defaultRoute: 'orders',
-    routes: [
-      { id: 'orders', label: 'All Orders & Holds', always: true },
-      { id: 'dispatch_sim', label: 'Smart Dispatch (Sim)', always: true },
-    ],
-  },
-  { id: 'billing', label: 'Sales & Billing', icon: Receipt, defaultRoute: 'billing_invoices', routes: [{ id: 'billing_invoices', label: 'Sales & Billing', always: true }] },
-  {
-    id: 'acquire', label: 'Acquire', icon: HandCoins, defaultRoute: 'acquire',
-    routes: [
-      { id: 'acquire', label: 'C2B Sell Requests', module: 'acquire' },
-      { id: 'repick', label: 'RePick & Exchange', module: 'repick' },
-    ],
-  },
-  {
-    id: 'inventory', label: 'Inventory', icon: Package, defaultRoute: 'inventory',
+    id: 'inventory', label: 'Inventory', icon: Boxes, defaultRoute: 'inventory',
     routes: [
       { id: 'inventory', label: 'Retail Stock & IMEI', module: 'inventory' },
       { id: 'spare_parts', label: 'Spare Parts', module: 'spare_parts' },
       { id: 'tools', label: 'Tools & Outsourced', module: 'tools' },
     ],
   },
+  { id: 'purchases', label: 'Purchases', icon: HandCoins, defaultRoute: 'purchases', routes: [{ id: 'purchases', label: 'Purchases & GRN', module: 'purchases' }] },
+  { id: 'billing', label: 'Sales & POS', icon: Receipt, defaultRoute: 'billing_invoices', routes: [{ id: 'billing_invoices', label: 'Sales & Billing', always: true }] },
+  {
+    id: 'orders', label: 'Orders', icon: FileText, defaultRoute: 'orders',
+    routes: [
+      { id: 'orders', label: 'All Orders & Holds', always: true },
+      { id: 'dispatch_sim', label: 'Smart Dispatch (Sim)', always: true },
+      { id: 'acquire', label: 'C2B Sell Requests', module: 'acquire' },
+    ],
+  },
+  {
+    id: 'listing_studio', label: 'Listing Studio', icon: Store, defaultRoute: 'marketplace',
+    routes: [
+      { id: 'marketplace', label: 'Exclusives & Listings', module: 'marketplace' },
+      { id: 'inquiries', label: 'Inquiries & Quotes', module: 'inquiries' },
+      { id: 'ads', label: 'Cellio Ads', module: 'ads' },
+      { id: 'schemes', label: 'Brand Schemes', module: 'schemes' },
+    ],
+  },
+  {
+    id: 'wholesale', label: 'Wholesale', icon: ShoppingBag, defaultRoute: 'wholesale',
+    routes: [
+      { id: 'wholesale', label: 'Wholesale Shopping', module: 'wholesale' },
+      { id: 'wholesale_sell', label: 'Wholesale Seller Studio', always: true },
+    ],
+  },
+  { id: 'suppliers', label: 'Suppliers', icon: Truck, defaultRoute: 'purchases', routes: [{ id: 'purchases', label: 'Suppliers Directory', module: 'purchases' }] },
   {
     id: 'repairs', label: 'Repairs', icon: Wrench, defaultRoute: 'repair_marketplace',
     routes: [
       { id: 'repair_marketplace', label: 'Cellio Repair Desk', always: true },
       { id: 'repair_jobs', label: 'Repair Jobs', module: 'repair_jobs' },
       { id: 'leads', label: 'Repair Leads', module: 'leads' },
+      { id: 'services', label: 'Service Catalogue', module: 'services' },
+    ],
+  },
+  { id: 'staff', label: 'Staff & Payroll', icon: UserCheck, defaultRoute: 'staff', routes: [{ id: 'staff', label: 'Staff & Attendance', module: 'staff' }] },
+  {
+    id: 'finance', label: 'Finance', icon: Wallet, defaultRoute: 'finance',
+    routes: [
+      { id: 'finance', label: 'Finance & Cashbook', module: 'finance' },
+      { id: 'profit_commission', label: 'Margins & Commission', always: true },
+      { id: 'customers', label: 'Customers & Udhari', module: 'customers' },
     ],
   },
   {
-    id: 'business', label: 'Business', icon: Building2, defaultRoute: 'customers',
+    id: 'reports', label: 'Reports', icon: BarChart3, defaultRoute: 'reports',
     routes: [
-      { id: 'customers', label: 'Customers & Udhari', module: 'customers' },
-      { id: 'purchases', label: 'Purchases & Suppliers', module: 'purchases' },
-      { id: 'finance', label: 'Finance & Cashbook', module: 'finance' },
-      { id: 'profit_commission', label: 'Margins & Commission', always: true },
-      { id: 'staff', label: 'Staff & Payroll', module: 'staff' },
       { id: 'reports', label: 'Reports & Audit', module: 'reports' },
       { id: 'entitlements', label: 'Plans & KYB', module: 'entitlements' },
-      { id: 'settings', label: 'Settings', always: true },
     ],
   },
+  { id: 'settings', label: 'Settings', icon: Settings, defaultRoute: 'settings', routes: [{ id: 'settings', label: 'Settings', always: true }] },
 ];
 
 const NAV_GROUPS = UNIFIED_NAV.map((n) => ({
@@ -92,7 +104,7 @@ export function Layout({ children }) {
   const isMarketplaceWS = workspace === 'marketplace';
   const cartQtyCount = (state.b2bCart || []).reduce((s, c) => s + (c.qty || 0), 0);
 
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -127,7 +139,7 @@ export function Layout({ children }) {
   }, [isModuleEnabled, can]);
 
   const activeUnifiedGroup = useMemo(
-    () => visibleUnified.find((g) => g.routes.some((r) => r.id === activeRoute)) || visibleUnified[0],
+    () => visibleUnified.find((g) => g.routes.some((r) => r.id === activeRoute) && g.id !== 'suppliers') || visibleUnified.find((g) => g.routes.some((r) => r.id === activeRoute)) || visibleUnified[0],
     [visibleUnified, activeRoute]
   );
 
@@ -265,9 +277,8 @@ export function Layout({ children }) {
             const Icon = group.icon;
             const active = activeUnifiedGroup?.id === group.id;
             const badgeCount =
-              group.id === 'marketplace' ? (state.b2bCart || []).reduce((s, c) => s + (c.qty || 0), 0)
-              : group.id === 'orders' ? (state.b2bOrders || []).filter((o) => o.status === 'placed').length + (state.reservations || []).filter((r) => r.status === 'Pending').length
-              : group.id === 'acquire' ? (state.c2bRequests || []).filter((r) => r.status === 'Needs Bid' || r.status === 'Offer Accepted').length
+              group.id === 'wholesale' ? (state.b2bCart || []).reduce((s, c) => s + (c.qty || 0), 0)
+              : group.id === 'orders' ? (state.b2bOrders || []).filter((o) => o.status === 'placed').length + (state.reservations || []).filter((r) => r.status === 'Pending').length + (state.c2bRequests || []).filter((r) => r.status === 'Needs Bid' || r.status === 'Offer Accepted').length
               : group.id === 'repairs' ? state.repairJobs.filter((j) => j.promisedDate < new Date().toISOString().slice(0, 10) && !['Delivered', 'Cancelled', 'Unrepairable'].includes(j.status)).length
               : 0;
             const badgeDanger = group.id === 'repairs';
