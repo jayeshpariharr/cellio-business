@@ -56,16 +56,52 @@ export const STUDIO_STATUS_TABS = [
 ];
 
 export const IN_THE_BOX_OPTIONS = [
-  'Handset',
+  'Phone handset',
   'Charging cable',
   'Adapter',
   'SIM ejector',
-  'Original box',
   'Documentation',
-  'Additional accessories',
+  'Original box',
+  'Other included accessories',
 ];
 
+export const REPICK_PHOTO_SLOTS = [
+  'Front view',
+  'Back view',
+  'Left/right side view',
+  'Close-up of condition / defects',
+];
+
+export const MASTER_SPEC_KEYS = ['Display', 'Processor', 'Camera', 'Battery', 'Network'];
+
+export const MEDIA_LIMITS = {
+  minPhotoWidth: 400,
+  minPhotoHeight: 400,
+  recommendedPhotoSize: 800,
+  maxPhotoBytes: 2 * 1024 * 1024,
+  maxVideoBytes: 25 * 1024 * 1024,
+  maxVideoDurationSec: 60,
+  allowedVideoTypes: ['video/mp4', 'video/webm', 'video/quicktime'],
+};
+
 export const MIN_REQUIRED_PHOTOS = 4;
+
+export function countActiveActualPhotos(photos = []) {
+  return (Array.isArray(photos) ? photos : []).filter(
+    (p) =>
+      p?.url &&
+      p.mediaKind !== 'stock' &&
+      p.mediaKind !== 'ai_generated' &&
+      p.reviewStatus !== 'rejected' &&
+      p.reviewStatus !== 'replacement_requested'
+  ).length;
+}
+
+export function requiresFourPhotosForCategory(cat, listing = null) {
+  if (cat === 'REPICK' || cat === 'ACCESSORIES') return true;
+  if (cat === 'EXCLUSIVES') return listing?.isBundleOrDeviceSubmission !== false;
+  return false;
+}
 
 export function categoryLabel(cat) {
   return STUDIO_CATEGORIES.find((c) => c.id === cat)?.label || cat;
@@ -374,18 +410,15 @@ export function validateStudioStep(step, form, masterCatalogue = [], existingLis
     return { ok: true };
   }
   if (step === 5) {
-    const photos = (form.photos || []).filter((p) => p?.url && p.mediaKind !== 'stock' && p.mediaKind !== 'ai_generated');
-    const enforcePhotos = Boolean(form._strictSubmit) || ['Submitted', 'Under Review', 'Approved', 'Published'].includes(existingListing?.status);
-    if (cat === 'REPICK' && enforcePhotos && photos.length < MIN_REQUIRED_PHOTOS) {
-      return {
-        ok: false,
-        error: `At least ${MIN_REQUIRED_PHOTOS} actual device photos are mandatory for RePick (${photos.length}/${MIN_REQUIRED_PHOTOS} uploaded). Video clip does not count.`,
-      };
+    if (form.uploadsInProgress) {
+      return { ok: false, error: 'Please wait for all photo and video uploads to finish before proceeding.' };
     }
-    if (cat === 'ACCESSORIES' && enforcePhotos && photos.length < MIN_REQUIRED_PHOTOS) {
+    const validCount = countActiveActualPhotos(form.photos);
+    const enforcePhotos = Boolean(form._strictSubmit) || ['Submitted', 'Under Review', 'Approved', 'Published'].includes(existingListing?.status);
+    if (requiresFourPhotosForCategory(cat, form) && enforcePhotos && validCount < MIN_REQUIRED_PHOTOS) {
       return {
         ok: false,
-        error: `At least ${MIN_REQUIRED_PHOTOS} product photos are mandatory to submit an Accessory marketplace listing (${photos.length}/${MIN_REQUIRED_PHOTOS}).`,
+        error: `Minimum ${MIN_REQUIRED_PHOTOS} actual photos mandatory for ${categoryLabel(cat)} (${validCount}/${MIN_REQUIRED_PHOTOS} Photos Uploaded). Video clip does not count.`,
       };
     }
     return { ok: true };
@@ -450,10 +483,13 @@ export function projectCustomerPreview(listing, masterCatalogue = []) {
     offerDetails: listing.category === 'EXCLUSIVES' ? (listing.offerDetails || {}) : null,
     sellingPrice: Number(listing.sellingPrice || 0),
     inStock: Number(listing.availableQty || 0) > 0 && listing.status !== 'Sold Out',
-    photos,
-    videoClip: listing.videoClip || null,
-    specsCard: listing.category === 'ACCESSORIES' ? (listing.specsCard || {}) : (master?.specsCard || listing.specsCard || {}),
+    photos: photos.filter((p) => p?.url && p.reviewStatus !== 'rejected' && p.reviewStatus !== 'replacement_requested'),
+    videoClip: listing.videoClip && listing.videoClip.reviewStatus !== 'rejected' && listing.videoClip.reviewStatus !== 'replacement_requested'
+      ? listing.videoClip
+      : null,
+    specsCard: listing.category === 'ACCESSORIES' ? (listing.specsCard || {}) : { ...(master?.specsCard || {}), ...(listing.supplementalSpecs || {}) },
     inTheBox: listing.inTheBox || [],
+    otherBoxNote: listing.otherBoxNote || '',
     warrantySummary: listing.warrantySummary || master?.warrantySummary || 'Standard Warranty',
     deliveryText: 'Doorstep OTP Delivery · 2–4 hrs in serviceable zones',
     sellerLabel: 'Cellio Verified',

@@ -76,6 +76,26 @@ test('Phone categories block free-form listings; RePick enforces >=4 actual phot
     branchId: 'b1', availableQty: 10, sellingPrice: 499, photos: fourPhotos,
   }, master);
   assert.equal(accOk.ok, true);
+
+  // Exclusive bundle requires >=4 actual photos and blocks uploadsInProgress
+  const excTooFew = validateForHqSubmission({
+    category: 'EXCLUSIVES', masterProductId: 'dm-ip13', masterVariantId: 'dv-ip13-128-blu',
+    branchId: 'b1', availableQty: 2, sellingPrice: 54999, photos: fourPhotos.slice(0, 2),
+  }, master);
+  assert.equal(excTooFew.ok, false);
+  const excUploading = validateForHqSubmission({
+    category: 'EXCLUSIVES', masterProductId: 'dm-ip13', masterVariantId: 'dv-ip13-128-blu',
+    branchId: 'b1', availableQty: 2, sellingPrice: 54999, photos: fourPhotos, uploadsInProgress: true,
+  }, master);
+  assert.equal(excUploading.ok, false);
+
+  // Rejected photo drops valid count below 4
+  const rpRejected = validateForHqSubmission({
+    category: 'REPICK', masterProductId: 'dm-ip13', masterVariantId: 'dv-ip13-128-blu',
+    branchId: 'b1', conditionGrade: 'Excellent', batteryHealthPct: 88, sellingPrice: 30000,
+    photos: [...fourPhotos.slice(0, 3), { url: 'https://cdn.demo/bad.jpg', mediaKind: 'actual_upload', reviewStatus: 'rejected' }],
+  }, master);
+  assert.equal(rpRejected.ok, false);
 });
 
 test('Customer preview strictly strips seller identity, cost, wholesale & IMEI; major edit triggers re-review', () => {
@@ -86,10 +106,15 @@ test('Customer preview strictly strips seller identity, cost, wholesale & IMEI; 
     phone: '9876543210', purchaseCost: 22000, wholesalePrice: 26000, imei1Internal: '356938000000101',
     sellingPrice: 31500, availableQty: 1, conditionGrade: 'Excellent', batteryHealthPct: 89,
     inTheBox: ['Handset', 'Original box'], status: 'Published',
-    photos: [{ url: 'https://cdn.demo/1.jpg' }],
+    photos: [
+      { url: 'https://cdn.demo/1.jpg', reviewStatus: 'approved' },
+      { url: 'https://cdn.demo/rejected.jpg', reviewStatus: 'rejected' },
+    ],
   };
   const preview = projectCustomerPreview(listing, master);
   const raw = JSON.stringify(preview);
+  assert.equal(preview.photos.length, 1);
+  assert.equal(raw.includes('rejected.jpg'), false);
   for (const forbidden of ['Gunjan Secret Shop', 'Vapi Rd', '9876543210', '22000', '26000', '356938000000101', 'merchantId']) {
     assert.equal(raw.includes(forbidden), false, `Preview leaked ${forbidden}`);
   }

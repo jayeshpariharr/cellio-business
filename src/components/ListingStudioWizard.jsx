@@ -9,6 +9,8 @@ import {
   STUDIO_CATEGORIES,
   STUDIO_DRAFT_KEY,
   MIN_REQUIRED_PHOTOS,
+  countActiveActualPhotos,
+  requiresFourPhotosForCategory,
   validateStudioStep,
   validateForHqSubmission,
   projectCustomerPreview,
@@ -68,7 +70,10 @@ function makeEmptyForm(defaultBranchId = 'b1') {
     photos: [],
     videoClip: null,
     specsCard: {},
-    inTheBox: ['Handset', 'Charging cable', 'SIM ejector', 'Original box', 'Documentation'],
+    supplementalSpecs: {},
+    inTheBox: ['Phone handset', 'Charging cable', 'SIM ejector', 'Original box', 'Documentation'],
+    otherBoxNote: '',
+    uploadsInProgress: false,
     description: '',
     warrantySummary: '1 Year Official Brand Warranty',
     policySummary: 'Cellio Standard Platform Policy (Non-overridable)',
@@ -77,63 +82,115 @@ function makeEmptyForm(defaultBranchId = 'b1') {
 
 export function CustomerAnonymousPreview({ listing, masterCatalogue = [], mode = 'desktop' }) {
   const pv = projectCustomerPreview(listing, masterCatalogue);
-  const cover = pv.photos?.[0]?.url || '';
+  const [galleryTab, setGalleryTab] = useState('photos'); // photos | video | specs | box
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const activePhoto = pv.photos?.[selectedIdx]?.url || pv.photos?.[0]?.url || '';
+  const specEntries = Object.entries(pv.specsCard || {});
   return (
     <div className={`mx-auto rounded-2xl border border-[#E2E8F0] bg-[#F8FAFD] p-3 sm:p-4 ${mode === 'mobile' ? 'max-w-[340px]' : 'max-w-2xl'}`}>
       <div className="mb-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-        <span>Customer Marketplace Preview · Seller-Anonymous</span>
+        <span>Customer Marketplace Gallery · Seller-Anonymous</span>
         <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[#16865B]">{pv.sellerLabel}</span>
       </div>
-      <div className={`grid gap-4 rounded-xl bg-white border border-[#E2E8F0] p-4 ${mode === 'mobile' ? 'grid-cols-1' : 'sm:grid-cols-[200px_1fr]'}`}>
-        <div className="space-y-2">
-          <div className="aspect-square rounded-xl bg-[#F8FAFD] border border-[#E2E8F0] flex items-center justify-center overflow-hidden">
-            {cover ? (
-              <img src={cover} alt={pv.title} className="h-full w-full object-contain p-2" />
-            ) : (
-              <div className="text-xs text-[#94A3B8] text-center px-3">Official product image</div>
-            )}
-          </div>
-          {pv.photos?.length > 1 && (
-            <div className="flex gap-1.5 overflow-x-auto">
-              {pv.photos.slice(0, 4).map((p, i) => (
-                <img key={i} src={p.url} alt="" className="h-10 w-10 rounded-lg border border-[#E2E8F0] object-contain bg-[#F8FAFD] shrink-0" />
-              ))}
-            </div>
-          )}
+      <div className="rounded-xl bg-white border border-[#E2E8F0] p-4 space-y-3">
+        {/* 4-Tab Gallery Selector */}
+        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[#E2E8F0] pb-2">
+          {[
+            { id: 'photos', label: `Photos (${pv.photos?.length || 0})` },
+            { id: 'video', label: `Video Clip (${pv.videoClip?.url ? 1 : 0})` },
+            { id: 'specs', label: `Specs Card (${specEntries.length})` },
+            { id: 'box', label: `In the Box (${pv.inTheBox?.length || 0})` },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setGalleryTab(t.id)}
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition ${
+                galleryTab === t.id ? 'bg-[#1458DD] text-white' : 'bg-[#F8FAFD] text-[#475569] hover:bg-slate-100'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
-        <div className="space-y-2.5 min-w-0">
-          <div className="flex flex-wrap gap-1.5">
-            <span className="rounded-full bg-[#EFF5FF] px-2.5 py-0.5 text-[10px] font-bold text-[#1458DD]">{pv.category}</span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-[#334155]">{pv.condition}</span>
-            {pv.batteryHealthPct && (
-              <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-bold text-[#16865B]">Battery {pv.batteryHealthPct}%</span>
+
+        <div className={`grid gap-4 ${mode === 'mobile' ? 'grid-cols-1' : 'sm:grid-cols-[220px_1fr]'}`}>
+          <div className="space-y-2">
+            {galleryTab === 'photos' && (
+              <>
+                <div className="aspect-square rounded-xl bg-[#F8FAFD] border border-[#E2E8F0] flex items-center justify-center overflow-hidden">
+                  {activePhoto ? (
+                    <img src={activePhoto} alt={pv.title} className="h-full w-full object-contain p-2" />
+                  ) : (
+                    <div className="text-xs text-[#94A3B8] text-center px-3">Approved photo gallery</div>
+                  )}
+                </div>
+                {pv.photos?.length > 1 && (
+                  <div className="flex gap-1.5 overflow-x-auto">
+                    {pv.photos.slice(0, 6).map((p, i) => (
+                      <button key={i} type="button" onClick={() => setSelectedIdx(i)} className={`h-11 w-11 rounded-lg border overflow-hidden bg-[#F8FAFD] shrink-0 ${selectedIdx === i ? 'border-[#1458DD] ring-1 ring-[#1458DD]' : 'border-[#E2E8F0]'}`}>
+                        <img src={p.url} alt="" className="h-full w-full object-contain" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+            {galleryTab === 'video' && (
+              pv.videoClip?.url ? (
+                <video src={pv.videoClip.url} controls className="w-full aspect-video rounded-xl bg-black" />
+              ) : (
+                <div className="aspect-square rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFD] flex items-center justify-center text-xs text-[#94A3B8] text-center p-4">
+                  No approved video clip attached.
+                </div>
+              )
+            )}
+            {galleryTab === 'specs' && (
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFD] p-3 space-y-1.5 text-[11px]">
+                {specEntries.length ? specEntries.map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-2 border-b border-[#E2E8F0]/60 pb-1 last:border-0 last:pb-0">
+                    <span className="text-[#64748B]">{k}</span>
+                    <span className="font-semibold text-[#172033] text-right">{String(v)}</span>
+                  </div>
+                )) : <div className="text-[#94A3B8]">Specifications coming from HQ catalogue.</div>}
+              </div>
+            )}
+            {galleryTab === 'box' && (
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFD] p-3 space-y-1.5 text-[11px]">
+                {pv.inTheBox?.length ? pv.inTheBox.map((item) => (
+                  <div key={item} className="font-semibold text-[#16865B]">✓ {item}</div>
+                )) : <div className="text-[#94A3B8]">No box items confirmed yet.</div>}
+                {pv.otherBoxNote && <div className="pt-1 text-[#475569]">Note: {pv.otherBoxNote}</div>}
+              </div>
             )}
           </div>
-          <h3 className="text-base font-extrabold text-[#172033] leading-snug">{pv.title || 'Untitled Product'}</h3>
-          {pv.variantLabel && <div className="text-xs text-[#64748B]">{pv.variantLabel}</div>}
-          <div className="text-2xl font-extrabold text-[#172033] tabular-nums">{formatINR(pv.sellingPrice)}</div>
-          <div className={`text-xs font-semibold ${pv.inStock ? 'text-[#16865B]' : 'text-[#C93636]'}`}>
-            {pv.inStock ? 'In stock · Ready for dispatch' : 'Currently sold out'}
-          </div>
-          {pv.offerDetails?.giftName && (
-            <div className="rounded-lg border border-[#F6DF98] bg-[#FFF3D1] px-3 py-2 text-xs text-[#8A5A00]">
-              <strong>Included Offer:</strong> {pv.offerDetails.giftName}
-              {pv.offerDetails.offerNotes ? ` — ${pv.offerDetails.offerNotes}` : ''}
+
+          <div className="space-y-2.5 min-w-0">
+            <div className="flex flex-wrap gap-1.5">
+              <span className="rounded-full bg-[#EFF5FF] px-2.5 py-0.5 text-[10px] font-bold text-[#1458DD]">{pv.category}</span>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-[#334155]">{pv.condition}</span>
+              {pv.batteryHealthPct && (
+                <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-bold text-[#16865B]">Battery {pv.batteryHealthPct}%</span>
+              )}
             </div>
-          )}
-          <div className="text-[11px] text-[#475569]"><strong>Delivery:</strong> {pv.deliveryText}</div>
-          <div className="text-[11px] text-[#475569]"><strong>Warranty:</strong> {pv.warrantySummary}</div>
-          {pv.inTheBox?.length > 0 && (
-            <div className="pt-1 text-[11px] text-[#475569]">
-              <strong>In the Box:</strong> {pv.inTheBox.join(', ')}
+            <h3 className="text-base font-extrabold text-[#172033] leading-snug">{pv.title || 'Untitled Product'}</h3>
+            {pv.variantLabel && <div className="text-xs text-[#64748B]">{pv.variantLabel}</div>}
+            <div className="text-2xl font-extrabold text-[#172033] tabular-nums">{formatINR(pv.sellingPrice)}</div>
+            <div className={`text-xs font-semibold ${pv.inStock ? 'text-[#16865B]' : 'text-[#C93636]'}`}>
+              {pv.inStock ? 'In stock · Ready for dispatch' : 'Currently sold out'}
             </div>
-          )}
-          {pv.videoClip?.url && (
-            <div className="pt-1 text-[11px] font-semibold text-[#1458DD]">▶ Inspection video clip available</div>
-          )}
-          <div className="pt-2 flex flex-wrap gap-2">
-            <span className="inline-flex flex-1 justify-center rounded-xl bg-[#1458DD] px-4 py-2 text-xs font-bold text-white">Buy Now</span>
-            <span className="inline-flex flex-1 justify-center rounded-xl border border-[#1458DD] px-4 py-2 text-xs font-bold text-[#1458DD]">Add to Cart</span>
+            {pv.offerDetails?.giftName && (
+              <div className="rounded-lg border border-[#F6DF98] bg-[#FFF3D1] px-3 py-2 text-xs text-[#8A5A00]">
+                <strong>Included Offer:</strong> {pv.offerDetails.giftName}
+                {pv.offerDetails.offerNotes ? ` — ${pv.offerDetails.offerNotes}` : ''}
+              </div>
+            )}
+            <div className="text-[11px] text-[#475569]"><strong>Delivery:</strong> {pv.deliveryText}</div>
+            <div className="text-[11px] text-[#475569]"><strong>Warranty:</strong> {pv.warrantySummary}</div>
+            <div className="pt-2 flex flex-wrap gap-2">
+              <span className="inline-flex flex-1 justify-center rounded-xl bg-[#1458DD] px-4 py-2 text-xs font-bold text-white">Buy Now</span>
+              <span className="inline-flex flex-1 justify-center rounded-xl border border-[#1458DD] px-4 py-2 text-xs font-bold text-[#1458DD]">Add to Cart</span>
+            </div>
           </div>
         </div>
       </div>
@@ -635,9 +692,12 @@ export function ListingStudioWizard({
               photos={form.photos}
               videoClip={form.videoClip}
               specsCard={form.specsCard}
+              supplementalSpecs={form.supplementalSpecs || {}}
               inTheBox={form.inTheBox}
+              otherBoxNote={form.otherBoxNote || ''}
               masterProduct={selectedMaster}
               onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+              onUploadingChange={(flag) => setForm((prev) => ({ ...prev, uploadsInProgress: flag }))}
               onNotify={(msg, tone) => toast?.(msg, tone)}
             />
           )}
@@ -703,7 +763,7 @@ export function ListingStudioWizard({
                 <div><span className="text-[#64748B]">Selling Price:</span> <strong>{formatINR(form.sellingPrice || 0)}</strong></div>
                 <div>
                   <span className="text-[#64748B]">Photos:</span>{' '}
-                  <strong>{form.category === 'NEW_PHONES' ? 'HQ Catalogue Managed' : `${(form.photos || []).length}/${MIN_REQUIRED_PHOTOS} uploaded`}</strong>
+                  <strong>{!requiresFourPhotosForCategory(form.category, form) ? 'HQ Catalogue Managed' : `${countActiveActualPhotos(form.photos)}/${MIN_REQUIRED_PHOTOS} Photos Uploaded`}</strong>
                 </div>
                 <div><span className="text-[#64748B]">Video Clip:</span> <strong>{form.videoClip?.url ? '1 attached (separate)' : 'None'}</strong></div>
               </div>

@@ -13,6 +13,8 @@ import {
   STUDIO_CATEGORIES,
   STUDIO_STATUS_TABS,
   MIN_REQUIRED_PHOTOS,
+  countActiveActualPhotos,
+  requiresFourPhotosForCategory,
   buildMasterCatalogueFromState,
   seedStudioListingsFromState,
   filterAndSortStudioListings,
@@ -70,6 +72,7 @@ export function ListingStudio() {
   const [quickEdit, setQuickEdit] = useState(null); // { item, mode: 'stock'|'price', val }
   const [sandboxHqOpen, setSandboxHqOpen] = useState(false);
   const [hqReason, setHqReason] = useState({});
+  const [hqPhotoReason, setHqPhotoReason] = useState({});
 
   const brands = useMemo(() => ['All', ...Array.from(new Set(listings.map((l) => l.brand).filter(Boolean))).sort()], [listings]);
   const models = useMemo(() => ['All', ...Array.from(new Set(listings.map((l) => l.modelName).filter(Boolean))).sort()], [listings]);
@@ -127,10 +130,10 @@ export function ListingStudio() {
   const handleSaveListing = (payload, submitForReview, existing) => {
     const now = new Date().toISOString().slice(0, 10);
     if (existing) {
-      if (existing.category === 'REPICK' && ['Submitted', 'Under Review', 'Approved', 'Published'].includes(existing.status)) {
-        const photoCount = (payload.photos || []).filter((p) => p?.url && p.mediaKind !== 'stock' && p.mediaKind !== 'ai_generated').length;
+      if (requiresFourPhotosForCategory(existing.category, existing) && ['Submitted', 'Under Review', 'Approved', 'Published'].includes(existing.status)) {
+        const photoCount = countActiveActualPhotos(payload.photos);
         if (photoCount < MIN_REQUIRED_PHOTOS) {
-          return { ok: false, error: `RePick updates cannot drop below ${MIN_REQUIRED_PHOTOS} actual photos (${photoCount}/${MIN_REQUIRED_PHOTOS}).` };
+          return { ok: false, error: `${categoryLabel(existing.category)} updates cannot drop below ${MIN_REQUIRED_PHOTOS} actual photos (${photoCount}/${MIN_REQUIRED_PHOTOS} Photos Uploaded).` };
         }
       }
       const needsReReview = requiresHqReReviewClient(existing, payload);
@@ -194,8 +197,9 @@ export function ListingStudio() {
   const applyQuickAction = (item, action) => {
     const now = new Date().toISOString().slice(0, 10);
     if (action === 'submit') {
-      if ((item.category === 'REPICK' || item.category === 'ACCESSORIES') && (item.photos || []).length < MIN_REQUIRED_PHOTOS) {
-        toast?.(`Cannot submit: at least ${MIN_REQUIRED_PHOTOS} photos required (${(item.photos || []).length}/${MIN_REQUIRED_PHOTOS}).`, 'warning');
+      const activeCnt = countActiveActualPhotos(item.photos);
+      if (requiresFourPhotosForCategory(item.category, item) && activeCnt < MIN_REQUIRED_PHOTOS) {
+        toast?.(`Cannot submit: at least ${MIN_REQUIRED_PHOTOS} actual photos required (${activeCnt}/${MIN_REQUIRED_PHOTOS} Photos Uploaded).`, 'warning');
         return;
       }
       setListings((prev) => prev.map((x) => x.id === item.id ? { ...x, status: 'Submitted', submittedAt: now, updatedAt: now, history: [...(x.history || []), { at: now, from: x.status, to: 'Submitted', actor: 'Merchant', reason: 'Submitted for HQ review' }] } : x));
@@ -247,8 +251,8 @@ export function ListingStudio() {
       toast?.('Enter a clear reason before rejecting or requesting changes.', 'warning');
       return;
     }
-    if (action === 'approve' && (item.category === 'REPICK' || item.category === 'ACCESSORIES') && (item.photos || []).length < MIN_REQUIRED_PHOTOS) {
-      toast?.(`Cannot approve with fewer than ${MIN_REQUIRED_PHOTOS} photos.`, 'warning');
+    if (action === 'approve' && requiresFourPhotosForCategory(item.category, item) && countActiveActualPhotos(item.photos) < MIN_REQUIRED_PHOTOS) {
+      toast?.(`Cannot approve with fewer than ${MIN_REQUIRED_PHOTOS} active/approved photos (${countActiveActualPhotos(item.photos)}/${MIN_REQUIRED_PHOTOS}).`, 'warning');
       return;
     }
     const now = new Date().toISOString().slice(0, 10);
@@ -261,6 +265,34 @@ export function ListingStudio() {
       history: [...(x.history || []), { at: now, from: x.status, to: nextStatus, actor: 'HQ Reviewer (Sandbox)', reason: reason || 'Approved' }],
     } : x));
     toast?.(`HQ (Sandbox): ${item.listingRef} → ${nextStatus}.`, 'success');
+  };
+
+  const sandboxMediaReview = (item, photoId, action) => {
+    const key = `${item.id}:${photoId}`;
+    const reason = String(hqPhotoReason[key] || '').trim();
+    if (['reject', 'request_replacement'].includes(action) && !reason) {
+      toast?.('Enter a reason before rejecting or requesting a photo replacement.', 'warning');
+      return;
+    }
+    const now = new Date().toISOString().slice(0, 10);
+    const reviewStatus = action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : 'replacement_requested';
+    setListings((prev) => prev.map((x) => {
+      if (x.id !== item.id) return x;
+      if (photoId === 'video') {
+        return { ...x, videoClip: { ...x.videoClip, reviewStatus, reviewReason: reason }, updatedAt: now };
+      }
+      const nextPhotos = (x.photos || []).map((p) => (p.id === photoId ? { ...p, reviewStatus, reviewReason: reason } : p));
+      const activeCnt = countActiveActualPhotos(nextPhotos);
+      const needsDowngrade = requiresFourPhotosForCategory(x.category, x) && activeCnt < MIN_REQUIRED_PHOTOS && ['Submitted', 'Under Review', 'Approved', 'Published'].includes(x.status);
+      return {
+        ...x,
+        photos: nextPhotos,
+        status: needsDowngrade ? 'Changes Requested' : x.status,
+        lastReviewReason: needsDowngrade ? `Photo flagged (${activeCnt}/4 remaining): ${reason}` : x.lastReviewReason,
+        updatedAt: now,
+      };
+    }));
+    toast?.(`HQ (Sandbox): Media ${photoId === 'video' ? 'video' : 'photo'} marked ${reviewStatus.replace('_', ' ')}.`, 'info');
   };
 
   const branchName = (id) => state.branches?.find((b) => b.id === id)?.name || id;
@@ -412,7 +444,7 @@ export function ListingStudio() {
           {filtered.map((item) => {
             const thumb = item.photos?.[0]?.url || '';
             const badgeCls = STATUS_BADGE[item.status] || 'bg-slate-100 text-[#475569]';
-            const photoOk = item.category === 'NEW_PHONES' || item.category === 'EXCLUSIVES' || (item.photos || []).length >= MIN_REQUIRED_PHOTOS;
+            const photoOk = !requiresFourPhotosForCategory(item.category, item) || countActiveActualPhotos(item.photos) >= MIN_REQUIRED_PHOTOS;
             return (
               <div key={item.id} className="rounded-2xl border border-[#E2E8F0] bg-white p-4 flex flex-col gap-3 hover:border-[#5487ED] transition">
                 <div className="flex items-start gap-3">
@@ -589,11 +621,61 @@ export function ListingStudio() {
                       <div>
                         <div className="text-sm font-bold text-[#172033]">{item.productName} · <span className="font-mono text-xs text-[#64748B]">{item.listingRef}</span></div>
                         <div className="text-[11px] text-[#64748B]">
-                          Merchant: <strong>{state.shop?.name || 'Demo Store'}</strong> · {categoryLabel(item.category)} · Photos: <strong>{item.category === 'NEW_PHONES' ? 'HQ Managed' : `${(item.photos || []).length}/4`}</strong> · Video: <strong>{item.videoClip?.url ? 'Yes' : 'No'}</strong> · Price: <strong>{formatINR(item.sellingPrice)}</strong>
+                          Merchant: <strong>{state.shop?.name || 'Demo Store'}</strong> · {categoryLabel(item.category)} · Active Photos: <strong>{!requiresFourPhotosForCategory(item.category, item) ? 'HQ Managed' : `${countActiveActualPhotos(item.photos)}/4`}</strong> · Video: <strong>{item.videoClip?.url ? 'Yes' : 'No'}</strong> · Price: <strong>{formatINR(item.sellingPrice)}</strong>
                         </div>
                       </div>
                       <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${STATUS_BADGE[item.status]}`}>{item.status}</span>
                     </div>
+
+                    {/* Per-photo inspection & individual rejection */}
+                    {(item.photos || []).length > 0 && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                        {(item.photos || []).map((ph, idx) => {
+                          const pKey = `${item.id}:${ph.id}`;
+                          return (
+                            <div key={ph.id || idx} className={`rounded-lg border p-1.5 space-y-1 text-[10px] ${ph.reviewStatus === 'rejected' || ph.reviewStatus === 'replacement_requested' ? 'border-[#C93636] bg-[#FEF2F2]/40' : 'border-[#E2E8F0] bg-[#F8FAFD]'}`}>
+                              <img src={ph.url} alt={ph.label || `Photo ${idx + 1}`} className="h-16 w-full object-contain rounded bg-white" />
+                              <div className="font-semibold truncate">{ph.label || `Photo ${idx + 1}`} · {ph.reviewStatus || 'pending'}</div>
+                              {item.category !== 'NEW_PHONES' && (
+                                <>
+                                  <input
+                                    value={hqPhotoReason[pKey] || ''}
+                                    onChange={(e) => setHqPhotoReason((m) => ({ ...m, [pKey]: e.target.value }))}
+                                    placeholder="Photo issue reason…"
+                                    className="w-full rounded border border-[#CBD5E1] px-1.5 py-0.5 text-[10px] bg-white"
+                                  />
+                                  <div className="flex gap-1">
+                                    <button type="button" onClick={() => sandboxMediaReview(item, ph.id, 'approve')} className="flex-1 rounded bg-[#ECFDF5] text-[#16865B] font-bold py-0.5">✓</button>
+                                    <button type="button" onClick={() => sandboxMediaReview(item, ph.id, 'request_replacement')} className="flex-1 rounded bg-[#FFF3D1] text-[#8A5A00] font-bold py-0.5">Repl</button>
+                                    <button type="button" onClick={() => sandboxMediaReview(item, ph.id, 'reject')} className="flex-1 rounded bg-[#FEF2F2] text-[#C93636] font-bold py-0.5">Rej</button>
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Video Review */}
+                    {item.videoClip?.url && (
+                      <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] p-2 space-y-1.5">
+                        <div className="text-[11px] font-bold text-[#172033]">Video Clip Review ({item.videoClip.reviewStatus || 'pending'})</div>
+                        <video src={item.videoClip.url} controls className="w-full max-h-40 rounded bg-black" />
+                        <div className="flex gap-1.5">
+                          <input value={hqPhotoReason[`${item.id}:video`] || ''} onChange={(e) => setHqPhotoReason((m) => ({ ...m, [`${item.id}:video`]: e.target.value }))} placeholder="Video note (required to reject)…" className="flex-1 rounded border border-[#CBD5E1] px-2 py-1 text-[11px] bg-white" />
+                          <button type="button" onClick={() => sandboxMediaReview(item, 'video', 'approve')} className="rounded bg-[#ECFDF5] text-[#16865B] px-2 py-1 text-[10px] font-bold">Approve Video</button>
+                          <button type="button" onClick={() => sandboxMediaReview(item, 'video', 'reject')} className="rounded bg-[#FEF2F2] text-[#C93636] px-2 py-1 text-[10px] font-bold">Reject Video</button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Specs & In the Box Review */}
+                    <div className="grid sm:grid-cols-2 gap-2 text-[11px] text-[#475569] bg-[#F8FAFD] rounded-lg border border-[#E2E8F0] p-2">
+                      <div><strong>Specs:</strong> {Object.keys({ ...(item.specsCard || {}), ...(item.supplementalSpecs || {}) }).slice(0, 4).join(', ') || 'HQ default'}</div>
+                      <div><strong>In the Box:</strong> {(item.inTheBox || []).join(', ') || 'None specified'}</div>
+                    </div>
+
                     <input
                       value={hqReason[item.id] || ''}
                       onChange={(e) => setHqReason((r) => ({ ...r, [item.id]: e.target.value }))}
