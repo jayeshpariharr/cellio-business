@@ -2058,7 +2058,8 @@ export function BusinessProvider({ children }) {
         return prev;
       }
       const { product: matchedProd, variant: matchedVar, unit: matchedUnit, branchId, qty } = allocation;
-      const unitPrice = Number(orderInput.unitPrice ?? orderInput.sellingPrice ?? orderInput.finalPrice ?? matchedVar.sellingPrice ?? 0);
+      const suppliedTotal = orderInput.finalPrice == null ? null : Number(orderInput.finalPrice);
+      const unitPrice = Number(orderInput.unitPrice ?? orderInput.sellingPrice ?? (suppliedTotal != null ? suppliedTotal / qty : matchedVar.sellingPrice ?? 0));
       if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
         outcome = { ok: false, error: 'The order has no valid agreed selling price. Refresh the quote before accepting it.' };
         return prev;
@@ -2274,7 +2275,7 @@ export function BusinessProvider({ children }) {
           ...prev.financeEntries,
         ],
         stockMovements: matchedProd ? [
-          { id: `SM-${autoInvId}`, date: nowStamp(), item: fullItemName, sku: lineItem.sku, qty: -qty, reason: `Auto-sold for Cellio ${orderId} (${autoInvId})`, branchId },
+          { id: `SM-${autoInvId}`, date: nowStamp(), item: fullItemName, sku: lineItem.sku, qty: -qty, reason: `Reserved for Cellio ${orderId} (${autoInvId})`, branchId },
           ...prev.stockMovements,
         ] : prev.stockMovements,
         notifications: [notif, ...(prev.notifications || [])],
