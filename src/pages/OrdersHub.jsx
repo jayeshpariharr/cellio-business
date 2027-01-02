@@ -182,10 +182,12 @@ export function OrdersHub() {
                     <div className="text-right tabular">
                       <div className="text-lg font-extrabold text-[#172033]">{formatINR(ord.finalPrice)}</div>
                       {!existingAuto && (
-                        <Button size="xs" className="mt-1" disabled={!canAcceptExactOrder} onClick={() => acceptCellioOrderAndAutoInvoice(ord)}>
-                          {canAcceptExactOrder ? 'Accept & Auto-Invoice' : 'Awaiting exact stock allocation'}
-                        </Button>
-                        {!canAcceptExactOrder && <div className="mt-1 max-w-xs text-[10px] leading-relaxed text-amber-700">{allocationBlockReason}</div>}
+                        <>
+                          <Button size="xs" className="mt-1" disabled={!canAcceptExactOrder} onClick={() => acceptCellioOrderAndAutoInvoice(ord)}>
+                            {canAcceptExactOrder ? 'Accept & Auto-Invoice' : 'Awaiting exact stock allocation'}
+                          </Button>
+                          {!canAcceptExactOrder && <div className="mt-1 max-w-xs text-[10px] leading-relaxed text-amber-700">{allocationBlockReason}</div>}
+                        </>
                       )}
                     </div>
                   </div>
