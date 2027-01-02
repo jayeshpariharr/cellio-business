@@ -23,7 +23,9 @@ const readJson = (f) => JSON.parse(fs.readFileSync(path.join(dataDir, f), 'utf8'
 const devicesData = readJson('master_devices.json');
 const spareData = readJson('master_spare_parts.json');
 const accData = readJson('master_accessories.json');
-const rqData = readJson('master_research_queue.json');
+const rqData = {
+  items: ['p1', 'p2', 'p3', 'p4'].flatMap((part) => readJson(`master_research_queue_${part}.json`).items || []),
+};
 const arData = readJson('master_accessory_fitment_queue.json');
 const recData = readJson('master_import_reconciliation.json');
 
