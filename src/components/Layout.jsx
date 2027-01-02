@@ -43,9 +43,10 @@ const UNIFIED_NAV = [
     ],
   },
   {
-    id: 'listing_studio', label: 'Listing Studio', icon: Store, defaultRoute: 'marketplace',
+    id: 'listing_studio', label: 'Listing Studio', icon: Store, defaultRoute: 'listing_studio',
     routes: [
-      { id: 'marketplace', label: 'Exclusives & Listings', module: 'marketplace' },
+      { id: 'listing_studio', label: 'Studio & My Listings', always: true },
+      { id: 'marketplace', label: 'Exclusives Bundles', module: 'marketplace' },
       { id: 'inquiries', label: 'Inquiries & Quotes', module: 'inquiries' },
       { id: 'ads', label: 'Cellio Ads', module: 'ads' },
       { id: 'schemes', label: 'Brand Schemes', module: 'schemes' },

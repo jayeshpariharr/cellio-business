@@ -109,4 +109,25 @@ export const cellioApi = {
   getFeed: (baseUrl) => request('/feed', { baseUrl }),
   createFeedPost: (token, payload, baseUrl) =>
     request('/feed', { baseUrl, token, method: 'POST', body: payload }),
+  // Complete Listing Studio & HQ Approval APIs
+  getMasterCatalogue: (params = {}, baseUrl) => {
+    const qs = new URLSearchParams(params).toString();
+    return request(`/catalogue/master${qs ? `?${qs}` : ''}`, { baseUrl });
+  },
+  getStudioListings: (token, params = {}, baseUrl) => {
+    const qs = new URLSearchParams(params).toString();
+    return request(`/studio/listings${qs ? `?${qs}` : ''}`, { baseUrl, token });
+  },
+  createStudioListing: (token, payload, baseUrl) =>
+    request('/studio/listings', { baseUrl, token, method: 'POST', body: payload }),
+  updateStudioListing: (token, id, payload, baseUrl) =>
+    request(`/studio/listings/${encodeURIComponent(id)}`, { baseUrl, token, method: 'PUT', body: payload }),
+  submitStudioListing: (token, id, payload = {}, baseUrl) =>
+    request(`/studio/listings/${encodeURIComponent(id)}/submit`, { baseUrl, token, method: 'POST', body: payload }),
+  markStudioListingSold: (token, id, baseUrl) =>
+    request(`/studio/listings/${encodeURIComponent(id)}/mark-sold`, { baseUrl, token, method: 'POST', body: {} }),
+  getPublicMarketplaceListings: (params = {}, baseUrl) => {
+    const qs = new URLSearchParams(params).toString();
+    return request(`/public/marketplace/listings${qs ? `?${qs}` : ''}`, { baseUrl });
+  },
 };

@@ -24,6 +24,7 @@ import { ServiceCatalogue } from './pages/ServiceCatalogue';
 import { RepairLeads } from './pages/RepairLeads';
 import { CustomersUdhari } from './pages/CustomersUdhari';
 import { MarketplaceCenter } from './pages/MarketplaceCenter';
+import { ListingStudio } from './pages/ListingStudio';
 import { StaffAttendance } from './pages/StaffAttendance';
 import { Finance } from './pages/Finance';
 import { ProfitCommission } from './pages/ProfitCommission';
@@ -57,6 +58,7 @@ const ROUTE_MAP = {
   leads: RepairLeads,
   customers: CustomersUdhari,
   marketplace: MarketplaceCenter,
+  listing_studio: ListingStudio,
   staff: StaffAttendance,
   finance: Finance,
   profit_commission: ProfitCommission,
@@ -75,7 +77,7 @@ export default function App() {
   }
 
   const Page = ROUTE_MAP[activeRoute] || Dashboard;
-  const alwaysOpen = activeRoute === 'dashboard' || activeRoute === 'products' || activeRoute === 'settings' || activeRoute === 'orders' || activeRoute === 'dispatch_sim' || activeRoute === 'repair_marketplace' || activeRoute === 'wholesale_sell' || activeRoute === 'master_catalog' || activeRoute === 'profit_commission' || activeRoute === 'billing_invoices';
+  const alwaysOpen = activeRoute === 'dashboard' || activeRoute === 'products' || activeRoute === 'listing_studio' || activeRoute === 'settings' || activeRoute === 'orders' || activeRoute === 'dispatch_sim' || activeRoute === 'repair_marketplace' || activeRoute === 'wholesale_sell' || activeRoute === 'master_catalog' || activeRoute === 'profit_commission' || activeRoute === 'billing_invoices';
   const moduleDisabled = !alwaysOpen && !isModuleEnabled(activeRoute);
   const restricted = !alwaysOpen && !can(activeRoute === 'wholesale_sell' ? 'wholesale' : activeRoute, 'view');
 
